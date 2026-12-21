@@ -30,7 +30,7 @@ final class MusicService: ObservableObject {
         case spotify = "Spotify", music = "Music"
         var bundle: String { self == .spotify ? "com.spotify.client" : "com.apple.Music" }
         var notification: String { self == .spotify ? "com.spotify.client.PlaybackStateChanged" : "com.apple.Music.playerInfo" }
-        var title: String { self == .spotify ? "Spotify" : "Musique" }
+        var title: String { self == .spotify ? "Spotify" : L("Musique") }
         var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty }
     }
 
@@ -315,7 +315,7 @@ final class WeatherService: ObservableObject {
     static func search(_ text: String) async -> [City] {
         struct Answer: Decodable { var results: [City]? }
         var parts = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
-        parts.queryItems = [.init(name: "name", value: text), .init(name: "count", value: "6"), .init(name: "language", value: "fr")]
+        parts.queryItems = [.init(name: "name", value: text), .init(name: "count", value: "6"), .init(name: "language", value: Bundle.main.preferredLocalizations.first ?? "en")]
         guard let url = parts.url, let (data, _) = try? await URLSession.shared.data(from: url) else { return [] }
         return (try? JSONDecoder().decode(Answer.self, from: data))?.results ?? []
     }
@@ -347,15 +347,15 @@ enum WeatherCode {
     /// Codes météo de l'OMM, regroupés.
     static func describe(_ code: Int, day: Bool) -> (text: String, symbol: String) {
         switch code {
-        case 0: ("Dégagé", day ? "sun.max.fill" : "moon.stars.fill")
-        case 1, 2: ("Peu nuageux", day ? "cloud.sun.fill" : "cloud.moon.fill")
-        case 3: ("Couvert", "cloud.fill")
-        case 45, 48: ("Brouillard", "cloud.fog.fill")
-        case 51...57: ("Bruine", "cloud.drizzle.fill")
-        case 61...67: ("Pluie", "cloud.rain.fill")
-        case 71...77, 85, 86: ("Neige", "cloud.snow.fill")
-        case 80...82: ("Averses", "cloud.heavyrain.fill")
-        case 95...99: ("Orage", "cloud.bolt.rain.fill")
+        case 0: (L("Dégagé"), day ? "sun.max.fill" : "moon.stars.fill")
+        case 1, 2: (L("Peu nuageux"), day ? "cloud.sun.fill" : "cloud.moon.fill")
+        case 3: (L("Couvert"), "cloud.fill")
+        case 45, 48: (L("Brouillard"), "cloud.fog.fill")
+        case 51...57: (L("Bruine"), "cloud.drizzle.fill")
+        case 61...67: (L("Pluie"), "cloud.rain.fill")
+        case 71...77, 85, 86: (L("Neige"), "cloud.snow.fill")
+        case 80...82: (L("Averses"), "cloud.heavyrain.fill")
+        case 95...99: (L("Orage"), "cloud.bolt.rain.fill")
         default: ("—", "cloud.fill")
         }
     }

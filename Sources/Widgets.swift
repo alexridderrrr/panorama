@@ -23,7 +23,7 @@ struct AccessoryList: View {
                         ForEach(list.prefix(4)) { item in
                             VStack(spacing: 3) {
                                 dial(item, 46)
-                                Text(lowest(item).map { "\($0)\u{202F}%" } ?? "Connecté")
+                                Text(lowest(item).map { Format.percent(Double($0) / 100) } ?? L("Connecté"))
                                     .font(.caption).monospacedDigit().foregroundStyle(Color.quiet)
                             }
                             .help("\(item.name) : \(levels(item))")
@@ -82,8 +82,8 @@ struct AccessoryList: View {
     private func isLow(_ item: Accessory) -> Bool { (lowest(item) ?? 100) <= 20 }
 
     private func levels(_ item: Accessory) -> String {
-        if item.levels.isEmpty { return "Connecté" }
-        return item.levels.map { ($0.label.isEmpty ? "" : $0.label + " ") + "\($0.value)\u{202F}%" }.joined(separator: "  ")
+        if item.levels.isEmpty { return L("Connecté") }
+        return item.levels.map { ($0.label.isEmpty ? "" : $0.label + " ") + Format.percent(Double($0.value) / 100) }.joined(separator: "  ")
     }
 
     private func symbol(_ type: String) -> String {
@@ -121,12 +121,12 @@ struct MachineTile: View {
                 .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
             } else {
                 VStack(spacing: 8) {
-                    if !size.isNarrow { InfoRow(label: "Modèle", value: machine.model) }
-                    InfoRow(label: "Puce", value: machine.chip)
-                    InfoRow(label: "Cœurs", value: "\(machine.performanceCores.count + machine.efficiencyCores.count)")
-                    InfoRow(label: "Mémoire", value: Format.memory(monitor.now.memory.total))
-                    InfoRow(label: "Système", value: machine.os)
-                    InfoRow(label: "Allumé depuis", value: Format.uptime(since: machine.boot))
+                    if !size.isNarrow { InfoRow(label: L("Modèle"), value: machine.model) }
+                    InfoRow(label: L("Puce"), value: machine.chip)
+                    InfoRow(label: L("Cœurs"), value: "\(machine.performanceCores.count + machine.efficiencyCores.count)")
+                    InfoRow(label: L("Mémoire"), value: Format.memory(monitor.now.memory.total))
+                    InfoRow(label: L("Système"), value: machine.os)
+                    InfoRow(label: L("Allumé depuis"), value: Format.uptime(since: machine.boot))
                 }
             }
         }
@@ -212,8 +212,8 @@ struct AwakeControls: View {
     }
 
     private var status: String {
-        guard awake.isOn else { return "Veille normale" }
-        return awake.until.map { "Éveillé jusqu’à \($0.formatted(.dateTime.hour().minute()))" } ?? "Le Mac reste éveillé"
+        guard awake.isOn else { return L("Veille normale") }
+        return awake.until.map { L("Éveillé jusqu’à \($0.formatted(.dateTime.hour().minute()))") } ?? L("Le Mac reste éveillé")
     }
 }
 
@@ -246,7 +246,7 @@ struct LaunchGrid: View {
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
-        panel.prompt = "Ajouter"
+        panel.prompt = L("Ajouter")
         guard panel.runModal() == .OK else { return }
         store.launchApps += panel.urls.map(\.path).filter { !store.launchApps.contains($0) }
     }
@@ -257,7 +257,7 @@ struct QuickLaunchTile: View {
 
     var body: some View {
         Tile(.quickLaunch, keepsAccessory: true, accessory: {
-            TileButton("Ajouter une app", symbol: "plus") { LaunchGrid.add(to: store) }
+            TileButton(L("Ajouter une app"), symbol: "plus") { LaunchGrid.add(to: store) }
         }) {
             if store.launchApps.isEmpty {
                 Text("Ajoutez vos apps préférées avec le bouton +.").font(.callout).foregroundStyle(Color.quiet)
@@ -363,13 +363,13 @@ struct AnalogClock: View {
 
 struct WorldClocks: View {
     static let cities: [(name: String, zone: String)] = [
-        ("Auckland", "Pacific/Auckland"), ("Bangkok", "Asia/Bangkok"), ("Bruxelles", "Europe/Brussels"),
-        ("Le Caire", "Africa/Cairo"), ("Chicago", "America/Chicago"), ("Dakar", "Africa/Dakar"), ("Dubaï", "Asia/Dubai"),
+        ("Auckland", "Pacific/Auckland"), ("Bangkok", "Asia/Bangkok"), (L("Bruxelles"), "Europe/Brussels"),
+        (L("Le Caire"), "Africa/Cairo"), ("Chicago", "America/Chicago"), ("Dakar", "Africa/Dakar"), (L("Dubaï"), "Asia/Dubai"),
         ("Hong Kong", "Asia/Hong_Kong"), ("Istanbul", "Europe/Istanbul"), ("Kinshasa", "Africa/Kinshasa"),
-        ("Londres", "Europe/London"), ("Los Angeles", "America/Los_Angeles"), ("Mexico", "America/Mexico_City"),
-        ("Montréal", "America/Toronto"), ("New Delhi", "Asia/Kolkata"), ("New York", "America/New_York"),
-        ("Paris", "Europe/Paris"), ("Pékin", "Asia/Shanghai"), ("Réunion", "Indian/Reunion"),
-        ("São Paulo", "America/Sao_Paulo"), ("Séoul", "Asia/Seoul"), ("Sydney", "Australia/Sydney"), ("Tokyo", "Asia/Tokyo"),
+        (L("Londres"), "Europe/London"), ("Los Angeles", "America/Los_Angeles"), (L("Mexico"), "America/Mexico_City"),
+        (L("Montréal"), "America/Toronto"), ("New Delhi", "Asia/Kolkata"), ("New York", "America/New_York"),
+        ("Paris", "Europe/Paris"), (L("Pékin"), "Asia/Shanghai"), (L("Réunion"), "Indian/Reunion"),
+        ("São Paulo", "America/Sao_Paulo"), (L("Séoul"), "Asia/Seoul"), ("Sydney", "Australia/Sydney"), ("Tokyo", "Asia/Tokyo"),
     ]
     static let initial = "America/New_York,Europe/London,Asia/Tokyo"
 
@@ -409,7 +409,7 @@ struct WorldClocks: View {
     }
     private func offset(_ date: Date, _ zone: TimeZone) -> String {
         let minutes = (zone.secondsFromGMT(for: date) - TimeZone.current.secondsFromGMT(for: date)) / 60
-        if minutes == 0 { return "Même heure qu’ici" }
+        if minutes == 0 { return L("Même heure qu’ici") }
         let hours = abs(minutes) / 60, rest = abs(minutes) % 60
         return "\(minutes > 0 ? "+" : "−")\(hours) h\(rest > 0 ? " \(rest)" : "")"
     }
@@ -511,7 +511,7 @@ struct TimerControls: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 TimelineView(.periodic(from: .now, by: timer.phase == .running ? 1 : 60)) { context in
-                    Text(timer.phase == .finished ? "Terminé" : Format.countdown(timer.remaining(at: context.date)))
+                    Text(timer.phase == .finished ? L("Terminé") : Format.countdown(timer.remaining(at: context.date)))
                         .font(.system(size: size, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 }
                 Spacer(minLength: 8)
@@ -545,7 +545,7 @@ struct TimerDial: View {
         Button { timer.toggle() } label: {
             TimelineView(.periodic(from: .now, by: timer.phase == .running ? 1 : 60)) { context in
                 Gauge(value: timer.remaining(at: context.date) / (Double(max(timer.minutes, 1)) * 60), width: 9) {
-                    Text(timer.phase == .finished ? "Fini" : Format.countdown(timer.remaining(at: context.date)))
+                    Text(timer.phase == .finished ? L("Fini") : Format.countdown(timer.remaining(at: context.date)))
                         .font(.system(size: 25, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                     Image(systemName: timer.phase == .running ? "pause.fill" : "play.fill").foregroundStyle(Color.quiet)
                 }
@@ -570,7 +570,7 @@ struct TimerTile: View {
 // MARK: - Compte à rebours
 
 struct CountdownFace: View {
-    @AppStorage("countdownTitle") private var title = "Nouvel An"
+    @AppStorage("countdownTitle") private var title = L("Nouvel An")
     @AppStorage("countdownDate") private var stamp = Countdown.nextNewYear.timeIntervalSince1970
     var size: CGFloat = 46
 
@@ -578,9 +578,9 @@ struct CountdownFace: View {
         TimelineView(.everyMinute) { context in
             let days = Countdown.days(from: context.date, to: Date(timeIntervalSince1970: stamp))
             VStack(alignment: .leading, spacing: 2) {
-                Text(days == 0 ? "Aujourd’hui" : "\(abs(days)) \(abs(days) > 1 ? "jours" : "jour")")
+                Text(days == 0 ? "Aujourd’hui" : abs(days) > 1 ? "\(abs(days)) jours" : "\(abs(days)) jour")
                     .font(.system(size: size, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                Text(days < 0 ? "depuis \(title)" : title).font(.title3).lineLimit(1)
+                Text(days < 0 ? L("depuis \(title)") : title).font(.title3).lineLimit(1)
                 Text(Date(timeIntervalSince1970: stamp).formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
                     .font(.callout).foregroundStyle(Color.quiet).lineLimit(2)
             }
@@ -600,13 +600,13 @@ enum Countdown {
 }
 
 struct CountdownTile: View {
-    @AppStorage("countdownTitle") private var title = "Nouvel An"
+    @AppStorage("countdownTitle") private var title = L("Nouvel An")
     @AppStorage("countdownDate") private var stamp = Countdown.nextNewYear.timeIntervalSince1970
     @State private var isEditing = false
 
     var body: some View {
         Tile(.countdown, keepsAccessory: true, accessory: {
-            TileButton("Modifier la date", symbol: "pencil") { isEditing = true }
+            TileButton(L("Modifier la date"), symbol: "pencil") { isEditing = true }
                 .popover(isPresented: $isEditing, arrowEdge: .bottom) {
                     Form {
                         TextField("Nom", text: $title)
@@ -686,7 +686,7 @@ struct TasksTile: View {
     var body: some View {
         Tile(.tasks, keepsAccessory: true, accessory: {
             if tasks.items.contains(where: \.done) {
-                TileButton("Effacer les tâches terminées", symbol: "checkmark.circle.badge.xmark") {
+                TileButton(L("Effacer les tâches terminées"), symbol: "checkmark.circle.badge.xmark") {
                     withAnimation(.smooth) { tasks.items.removeAll(where: \.done) }
                 }
             }
@@ -703,7 +703,7 @@ struct ShortcutGrid: View {
     var body: some View {
         Group {
             if let names = shortcuts.names, names.isEmpty {
-                Message("Vous n’avez pas encore de raccourci.", action: "Ouvrir Raccourcis") {
+                Message(L("Vous n’avez pas encore de raccourci."), action: L("Ouvrir Raccourcis")) {
                     NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Shortcuts.app"))
                 }
             } else {

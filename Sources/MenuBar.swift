@@ -53,7 +53,7 @@ struct MenuBarPanel: View {
             HStack {
                 Text(monitor.machine.name).font(.headline).lineLimit(1)
                 Spacer()
-                TileButton("Personnaliser ce panneau", symbol: "slider.horizontal.3") {
+                TileButton(L("Personnaliser ce panneau"), symbol: "slider.horizontal.3") {
                     store.customize(.menuBar)
                     show()
                 }

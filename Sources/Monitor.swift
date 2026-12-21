@@ -134,21 +134,21 @@ final class Monitor: ObservableObject {
     var alerts: [Alert] {
         var list: [Alert] = []
         if let disk = systemVolume {
-            if disk.fraction > 0.95 { list.append(Alert(text: "Stockage saturé", level: .critical)) }
-            else if disk.fraction > 0.9 { list.append(Alert(text: "Stockage presque plein", level: .warning)) }
+            if disk.fraction > 0.95 { list.append(Alert(text: L("Stockage saturé"), level: .critical)) }
+            else if disk.fraction > 0.9 { list.append(Alert(text: L("Stockage presque plein"), level: .warning)) }
         }
-        if now.memory.pressure >= 4 { list.append(Alert(text: "Mémoire saturée", level: .critical)) }
-        else if now.memory.pressure >= 2 { list.append(Alert(text: "Mémoire sous pression", level: .warning)) }
+        if now.memory.pressure >= 4 { list.append(Alert(text: L("Mémoire saturée"), level: .critical)) }
+        else if now.memory.pressure >= 2 { list.append(Alert(text: L("Mémoire sous pression"), level: .warning)) }
         switch now.thermal {
-        case .serious: list.append(Alert(text: "Le Mac chauffe", level: .warning))
-        case .critical: list.append(Alert(text: "Surchauffe", level: .critical))
+        case .serious: list.append(Alert(text: L("Le Mac chauffe"), level: .warning))
+        case .critical: list.append(Alert(text: L("Surchauffe"), level: .critical))
         default: break
         }
         if let battery = now.battery, !battery.plugged, battery.level <= 0.2 {
-            list.append(Alert(text: "Batterie faible", level: battery.level <= 0.1 ? .critical : .warning))
+            list.append(Alert(text: L("Batterie faible"), level: battery.level <= 0.1 ? .critical : .warning))
         }
         if let health = batteryHealth, health < 80 {
-            list.append(Alert(text: "Batterie usée", level: .warning))
+            list.append(Alert(text: L("Batterie usée"), level: .warning))
         }
         return list
     }
@@ -156,23 +156,26 @@ final class Monitor: ObservableObject {
 
 // MARK: - Mise en forme
 
+/// Texte dans la langue du Mac. La clé est le texte français ; l'anglais est dans Resources/en.lproj.
+func L(_ text: String.LocalizationValue) -> String { String(localized: text) }
+
 enum Format {
     static func percent(_ value: Double) -> String {
-        "\(Int((min(max(value, 0), 1) * 100).rounded()))\u{202F}%"
+        min(max(value, 0), 1).formatted(.percent.precision(.fractionLength(0)))
     }
 
     /// Avec une décimale, pour distinguer les petites parts.
     static func finePercent(_ value: Double) -> String {
-        "\((value * 100).formatted(.number.precision(.fractionLength(1))))\u{202F}%"
+        value.formatted(.percent.precision(.fractionLength(1)))
     }
 
     /// Mémoire vive, en unités binaires (16 Go = 16 × 1024³), comme macOS.
     static func memory(_ bytes: UInt64) -> String {
         let gigabytes = Double(bytes) / 1_073_741_824
         if gigabytes >= 1 {
-            return "\(gigabytes.formatted(.number.precision(.fractionLength(0...1)))) Go"
+            return L("\(gigabytes.formatted(.number.precision(.fractionLength(0...1)))) Go")
         }
-        return "\((Double(bytes) / 1_048_576).formatted(.number.precision(.fractionLength(0)))) Mo"
+        return L("\((Double(bytes) / 1_048_576).formatted(.number.precision(.fractionLength(0)))) Mo")
     }
 
     /// Fichiers et disques, en unités décimales, comme le Finder.
@@ -197,12 +200,12 @@ enum Format {
     static func uptime(since boot: Date) -> String {
         let minutes = max(0, Int(Date().timeIntervalSince(boot) / 60))
         let days = minutes / 1440, hours = minutes / 60 % 24
-        if days > 0 { return "\(days) j \(hours) h" }
+        if days > 0 { return L("\(days) j \(hours) h") }
         return hours > 0 ? "\(hours) h \(minutes % 60) min" : "\(minutes) min"
     }
 
     static func duration(_ minutes: Int) -> String {
-        minutes >= 60 ? "\(minutes / 60) h \(String(format: "%02d", minutes % 60))" : "\(minutes) min"
+        minutes >= 60 ? L("\(minutes / 60) h \(String(format: "%02d", minutes % 60))") : "\(minutes) min"
     }
 
     /// Plafond rond juste au-dessus du débit le plus élevé affiché.

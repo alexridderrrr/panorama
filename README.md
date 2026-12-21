@@ -6,13 +6,14 @@
 
 <p align="center"><img src="Resources/Preview.jpg" width="900" alt="Panorama widgets: processor, clock, moon, rings, calendar, weather, year and core map"></p>
 
-Panorama is a native macOS app written in SwiftUI, with no dependencies. The app's interface is currently in French only.
+Panorama is a native macOS app written in SwiftUI, with no dependencies. It follows your Mac's language: English or French.
 
 ## Features
 
 - **30 widgets** to pick, move, resize and color one by one.
 - **On your desktop**: place widgets directly on your wallpaper, behind your windows.
 - **In the menu bar**: a panel you can customize too.
+- **Fits your Mac**: it adapts to your model, chip, displays, and local units (°C or °F, km/h or mph).
 - **Your style**: 7 themes or your own color, with a see-through, gradient or image background, in light or dark mode.
 
 | Category | Widgets |
@@ -51,7 +52,7 @@ To see upcoming songs and search Spotify, you need a Premium account and your ow
 
 1. Create an app on the [Spotify developer site](https://developer.spotify.com/dashboard) and check "Web API".
 2. Add `panorama://spotify` to the Redirect URIs.
-3. In the Music widget, click **Relier Spotify** ("Connect Spotify") and paste the Client ID.
+3. In the Music widget, click **Connect Spotify** and paste the Client ID.
 
 ## Privacy
 
@@ -72,7 +73,7 @@ Panorama has no account, no ads and no usage tracking. Your settings stay on you
 | `Sources/Theme.swift`, `Customizer.swift` | Colors, backgrounds and customization |
 | `Sources/Services.swift`, `Spotify.swift` | Music, weather, shortcuts and tasks |
 
-Ideas and fixes are welcome. Code comments are in French.
+Texts in the code are in French; the English ones are in `Resources/en.lproj/Localizable.strings`. Ideas and fixes are welcome.
 
 ## Credits
 

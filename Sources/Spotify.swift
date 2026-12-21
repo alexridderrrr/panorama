@@ -49,7 +49,7 @@ final class SpotifyAccount: NSObject, ObservableObject, ASWebAuthenticationPrese
             Task { @MainActor in
                 guard let self else { return }
                 guard let code, returned == state else {
-                    self.problem = "La connexion n’a pas abouti."
+                    self.problem = L("La connexion n’a pas abouti.")
                     return
                 }
                 let done = await self.exchange(["grant_type": "authorization_code", "code": code, "redirect_uri": Self.redirect,
@@ -58,7 +58,7 @@ final class SpotifyAccount: NSObject, ObservableObject, ASWebAuthenticationPrese
                     UserDefaults.standard.set(client, forKey: "spotifyClient")
                     UserDefaults.standard.set(true, forKey: "spotifyConnected")
                     self.isConnected = true
-                } else { self.problem = "Spotify a refusé la connexion. Vérifiez le Client ID." }
+                } else { self.problem = L("Spotify a refusé la connexion. Vérifiez le Client ID.") }
             }
         }
         session.presentationContextProvider = self
@@ -107,8 +107,8 @@ final class SpotifyAccount: NSObject, ObservableObject, ASWebAuthenticationPrese
         guard let (data, answer) = try? await URLSession.shared.data(for: request) else { return nil }
         let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
         problem = switch status {
-        case 403: "Spotify refuse l’accès : le propriétaire de l’app doit avoir Premium."
-        case 429: "Trop de demandes à Spotify. La suite s’affichera au prochain titre."
+        case 403: L("Spotify refuse l’accès : le propriétaire de l’app doit avoir Premium.")
+        case 429: L("Trop de demandes à Spotify. La suite s’affichera au prochain titre.")
         default: nil
         }
         return status == 200 ? data : nil

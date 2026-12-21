@@ -12,10 +12,22 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case music, weather, sun, moon, year, photo
 
     enum Category: String, CaseIterable, Identifiable {
-        case activity = "Activité", hardware = "Matériel", controls = "Commandes", day = "Quotidien", mood = "Ambiance"
+        case activity, hardware, controls, day, mood
         var id: String { rawValue }
-        var kinds: [WidgetKind] { WidgetKind.allCases.filter { $0.category == self } }
+        var kinds: [WidgetKind] { WidgetKind.available.filter { $0.category == self } }
+        var title: String {
+            switch self {
+            case .activity: L("Activité")
+            case .hardware: L("Matériel")
+            case .controls: L("Commandes")
+            case .day: L("Quotidien")
+            case .mood: L("Ambiance")
+            }
+        }
     }
+
+    /// Les widgets utiles sur ce Mac : pas de batterie sur un Mac de bureau.
+    static let available = allCases.filter { $0 != .battery || Sampler.hasBattery }
 
     /// Forme du widget dans le panneau de la barre des menus.
     enum MenuStyle { case ring, card, unavailable }
@@ -24,71 +36,71 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .processor: "Processeur"
-        case .memory: "Mémoire"
-        case .graphics: "Graphismes"
-        case .storage: "Stockage"
-        case .diskActivity: "Activité du disque"
-        case .network: "Réseau"
+        case .processor: L("Processeur")
+        case .memory: L("Mémoire")
+        case .graphics: L("Graphismes")
+        case .storage: L("Stockage")
+        case .diskActivity: L("Activité du disque")
+        case .network: L("Réseau")
         case .apps: "Apps"
-        case .battery: "Batterie"
-        case .bluetooth: "Accessoires"
-        case .screens: "Écrans"
-        case .machine: "Fiche du Mac"
-        case .sound: "Son"
-        case .keepAwake: "Rester éveillé"
-        case .quickLaunch: "Lancement rapide"
-        case .clock: "Horloge"
-        case .calendar: "Calendrier"
-        case .timer: "Minuteur"
-        case .countdown: "Compte à rebours"
+        case .battery: L("Batterie")
+        case .bluetooth: L("Accessoires")
+        case .screens: L("Écrans")
+        case .machine: L("Fiche du Mac")
+        case .sound: L("Son")
+        case .keepAwake: L("Rester éveillé")
+        case .quickLaunch: L("Lancement rapide")
+        case .clock: L("Horloge")
+        case .calendar: L("Calendrier")
+        case .timer: L("Minuteur")
+        case .countdown: L("Compte à rebours")
         case .note: "Note"
-        case .rings: "Anneaux"
-        case .coreMap: "Carte des cœurs"
-        case .shortcuts: "Raccourcis"
-        case .worldClocks: "Horloges du monde"
-        case .tasks: "Tâches"
-        case .music: "Musique"
-        case .weather: "Météo"
-        case .sun: "Soleil"
-        case .moon: "Lune"
-        case .year: "Année"
+        case .rings: L("Anneaux")
+        case .coreMap: L("Carte des cœurs")
+        case .shortcuts: L("Raccourcis")
+        case .worldClocks: L("Horloges du monde")
+        case .tasks: L("Tâches")
+        case .music: L("Musique")
+        case .weather: L("Météo")
+        case .sun: L("Soleil")
+        case .moon: L("Lune")
+        case .year: L("Année")
         case .photo: "Photo"
         }
     }
 
     var summary: String {
         switch self {
-        case .processor: "Utilisation et activité des cœurs"
-        case .memory: "Part utilisée et répartition"
-        case .graphics: "Utilisation de la puce graphique"
-        case .storage: "Espace libre et disques externes"
-        case .diskActivity: "Vitesses de lecture et d’écriture"
-        case .network: "Débits de réception et d’envoi"
-        case .apps: "Les apps les plus gourmandes"
-        case .battery: "Niveau, santé et consommation"
-        case .bluetooth: "Appareils Bluetooth et leur batterie"
-        case .screens: "Disposition et définition"
-        case .machine: "Modèle, puce et version de macOS"
-        case .sound: "Volume et sortie audio"
-        case .keepAwake: "Empêche le Mac de se mettre en veille"
-        case .quickLaunch: "Vos apps préférées à portée de clic"
-        case .clock: "Heure, date et numéro de semaine"
-        case .calendar: "Le mois en un coup d’œil"
-        case .timer: "Pour une pause ou une session de travail"
-        case .countdown: "Les jours avant une date importante"
-        case .note: "Un pense-bête toujours visible"
-        case .rings: "Processeur, mémoire et stockage réunis"
-        case .coreMap: "L’activité de chaque cœur dans le temps"
-        case .shortcuts: "Lance vos raccourcis macOS"
-        case .worldClocks: "L’heure ailleurs dans le monde"
-        case .tasks: "Une petite liste à cocher"
-        case .music: "Lecture et titres suivants, sur Spotify ou Musique"
-        case .weather: "Le temps qu’il fait dans votre ville"
-        case .sun: "Lever, coucher et course du soleil"
-        case .moon: "La phase de la lune ce soir"
-        case .year: "Chaque jour de l’année, un point"
-        case .photo: "Une image qui vous fait plaisir"
+        case .processor: L("Utilisation et activité des cœurs")
+        case .memory: L("Part utilisée et répartition")
+        case .graphics: L("Utilisation de la puce graphique")
+        case .storage: L("Espace libre et disques externes")
+        case .diskActivity: L("Vitesses de lecture et d’écriture")
+        case .network: L("Débits de réception et d’envoi")
+        case .apps: L("Les apps les plus gourmandes")
+        case .battery: L("Niveau, santé et consommation")
+        case .bluetooth: L("Appareils Bluetooth et leur batterie")
+        case .screens: L("Disposition et définition")
+        case .machine: L("Modèle, puce et version de macOS")
+        case .sound: L("Volume et sortie audio")
+        case .keepAwake: L("Empêche le Mac de se mettre en veille")
+        case .quickLaunch: L("Vos apps préférées à portée de clic")
+        case .clock: L("Heure, date et numéro de semaine")
+        case .calendar: L("Le mois en un coup d’œil")
+        case .timer: L("Pour une pause ou une session de travail")
+        case .countdown: L("Les jours avant une date importante")
+        case .note: L("Un pense-bête toujours visible")
+        case .rings: L("Processeur, mémoire et stockage réunis")
+        case .coreMap: L("L’activité de chaque cœur dans le temps")
+        case .shortcuts: L("Lance vos raccourcis macOS")
+        case .worldClocks: L("L’heure ailleurs dans le monde")
+        case .tasks: L("Une petite liste à cocher")
+        case .music: L("Lecture et titres suivants, sur Spotify ou Musique")
+        case .weather: L("Le temps qu’il fait dans votre ville")
+        case .sun: L("Lever, coucher et course du soleil")
+        case .moon: L("La phase de la lune ce soir")
+        case .year: L("Chaque jour de l’année, un point")
+        case .photo: L("Une image qui vous fait plaisir")
         }
     }
 
@@ -104,7 +116,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .battery: "battery.75percent"
         case .bluetooth: "headphones"
         case .screens: "display.2"
-        case .machine: "laptopcomputer"
+        case .machine: Sampler.hasBattery ? "laptopcomputer" : "desktopcomputer"
         case .sound: "speaker.wave.2"
         case .keepAwake: "cup.and.saucer"
         case .quickLaunch: "bolt"
@@ -168,8 +180,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
 
     /// Tailles nommées, pour le menu contextuel.
     var presets: [(title: String, size: TileSize)] {
-        [("Carré", TileSize(w: 1, h: 1)), ("Large", TileSize(w: 2, h: 1)), ("Haut", TileSize(w: 1, h: 2)),
-         ("Grand", TileSize(w: 2, h: 2)), ("Panoramique", TileSize(w: 4, h: 1))].filter { clamp($0.1) == $0.1 }
+        [(L("Carré"), TileSize(w: 1, h: 1)), (L("Large"), TileSize(w: 2, h: 1)), (L("Haut"), TileSize(w: 1, h: 2)),
+         (L("Grand"), TileSize(w: 2, h: 2)), (L("Panoramique"), TileSize(w: 4, h: 1))].filter { clamp($0.1) == $0.1 }
     }
 
     var menuStyle: MenuStyle {
@@ -221,11 +233,11 @@ enum MenuText: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: "Rien"
-        case .processor: "Processeur"
-        case .memory: "Mémoire"
-        case .network: "Réception réseau"
-        case .storage: "Espace libre"
+        case .none: L("Rien")
+        case .processor: L("Processeur")
+        case .memory: L("Mémoire")
+        case .network: L("Réception réseau")
+        case .storage: L("Espace libre")
         }
     }
 }
@@ -237,11 +249,11 @@ final class LayoutStore: ObservableObject {
     enum Area { case window, style, desktop, menuBar }
 
     static let defaultTiles: [TileConfig] = [
-        TileConfig(.processor), TileConfig(.storage), TileConfig(.battery),
+        TileConfig(.processor), TileConfig(.storage), TileConfig(Sampler.hasBattery ? .battery : .machine),
         TileConfig(.memory), TileConfig(.network), TileConfig(.apps),
         TileConfig(.graphics), TileConfig(.clock), TileConfig(.screens),
     ]
-    static let defaultMenu: [WidgetKind] = [.processor, .memory, .storage, .battery]
+    static let defaultMenu: [WidgetKind] = [.processor, .memory, .storage, Sampler.hasBattery ? .battery : .graphics]
 
     @Published var tiles: [TileConfig] { didSet { save(tiles, "tiles") } }
     @Published var menu: [WidgetKind] { didSet { save(menu, "menuItems") } }

@@ -69,12 +69,12 @@ enum Theme: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .ocean: "Océan"
-        case .coral: "Corail"
-        case .lagoon: "Lagon"
-        case .forest: "Forêt"
-        case .lavender: "Lavande"
-        case .candy: "Bonbon"
+        case .ocean: L("Océan")
+        case .coral: L("Corail")
+        case .lagoon: L("Lagon")
+        case .forest: L("Forêt")
+        case .lavender: L("Lavande")
+        case .candy: L("Bonbon")
         case .graphite: "Graphite"
         }
     }
@@ -182,7 +182,7 @@ enum ImageFile: String {
     func choose() -> NSImage? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.prompt = "Choisir"
+        panel.prompt = L("Choisir")
         guard panel.runModal() == .OK, let source = panel.url, let url else { return nil }
         return Self.copy(source, to: url)
     }

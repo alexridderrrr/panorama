@@ -83,7 +83,9 @@ struct Snapshot {
 struct MachineInfo {
     var name = "Mac", model = "Mac", chip = "", os = ""
     var gpuCores: Int?
+    /// Les cœurs les plus rapides, puis les autres. Leur nom vient de macOS : il change selon la puce.
     var performanceCores: [Int] = [], efficiencyCores: [Int] = []
+    var coreNames = (fast: "", slow: "")
     var boot = Date()
 }
 
@@ -399,7 +401,8 @@ final class Sampler: @unchecked Sendable {
         if product != 0 {
             defer { IOObjectRelease(product) }
             if let name = text(property(product, "product-name")) {
-                info.model = name.replacingOccurrences(of: "-inch", with: " pouces")
+                info.model = Bundle.main.preferredLocalizations.first == "fr"
+                    ? name.replacingOccurrences(of: "-inch", with: " pouces") : name
             }
         }
         let version = ProcessInfo.processInfo.operatingSystemVersion
@@ -413,18 +416,21 @@ final class Sampler: @unchecked Sendable {
         }
 
         let count = ProcessInfo.processInfo.activeProcessorCount
-        for core in 0..<count {
+        let types = (0..<count).map { core -> String? in
             let entry = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/cpus/cpu\(core)")
-            var type: String?
-            if entry != 0 {
-                type = text(property(entry, "cluster-type"))
-                IOObjectRelease(entry)
-            }
-            // Sans indication du matériel, les cœurs d'efficacité viennent en premier.
-            let isEfficiency = type.map { $0 == "E" }
-                ?? (core < Int(sysctlInt32("hw.perflevel1.logicalcpu") ?? 0))
-            if isEfficiency { info.efficiencyCores.append(core) } else { info.performanceCores.append(core) }
+            guard entry != 0 else { return nil }
+            defer { IOObjectRelease(entry) }
+            return text(property(entry, "cluster-type"))
         }
+        // La famille la plus rapide présente sur cette puce ; toutes les autres vont dans le second groupe.
+        let fastest = ["S", "P", "M", "E"].first { types.contains($0) }
+        // Sans indication du matériel, les cœurs les plus lents viennent en premier.
+        let slow = Int(sysctlInt32("hw.perflevel1.logicalcpu") ?? 0)
+        for core in 0..<count {
+            let isFast = types[core].map { $0 == fastest || fastest == nil } ?? (core >= slow)
+            if isFast { info.performanceCores.append(core) } else { info.efficiencyCores.append(core) }
+        }
+        info.coreNames = (coreName(0, "Performance"), coreName(1, "Efficiency"))
 
         var boot = timeval()
         var size = MemoryLayout<timeval>.size
@@ -433,6 +439,25 @@ final class Sampler: @unchecked Sendable {
         }
         return info
     }
+
+    /// Nom d'une famille de cœurs, traduit quand on le connaît.
+    private static func coreName(_ level: Int, _ fallback: String) -> String {
+        switch sysctlString("hw.perflevel\(level).name") ?? fallback {
+        case "Performance": L("Performance")
+        case "Efficiency": L("Efficacité")
+        case let other: other
+        }
+    }
+
+    /// Vrai sur un Mac portable. Un onduleur branché à un Mac de bureau ne compte pas.
+    static let hasBattery: Bool = {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return false }
+        return list.contains {
+            let details = IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any]
+            return details?[kIOPSTypeKey] as? String == kIOPSInternalBatteryType
+        }
+    }()
 
     /// Capacité maximale telle que l'affichent les Réglages Système (lecture lente, une seule fois).
     static func batteryHealth() -> Int? {
@@ -454,7 +479,7 @@ final class Sampler: @unchecked Sendable {
         return connected.flatMap { $0 }.compactMap { name, value in
             guard let details = value as? [String: Any] else { return nil }
             var accessory = Accessory(name: name, type: details["device_minorType"] as? String ?? "")
-            for (key, label) in [("Main", ""), ("Left", "G"), ("Right", "D"), ("Case", "Boîtier")] {
+            for (key, label) in [("Main", ""), ("Left", L("G")), ("Right", L("D")), ("Case", L("Boîtier"))] {
                 if let text = details["device_batteryLevel\(key)"] as? String, let level = Int(text.filter(\.isNumber)) {
                     accessory.levels.append((label, level))
                 }

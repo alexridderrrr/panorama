@@ -30,7 +30,7 @@ final class SoundController: ObservableObject {
         refresh()
     }
 
-    var currentName: String { outputs.first { $0.id == current }?.name ?? "Aucune sortie" }
+    var currentName: String { outputs.first { $0.id == current }?.name ?? L("Aucune sortie") }
 
     func setVolume(_ value: Double) {
         volume = value
@@ -107,8 +107,8 @@ final class SoundController: ObservableObject {
         var address = address(kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal)
         var name: Unmanaged<CFString>?
         var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr else { return "Sortie audio" }
-        return name?.takeRetainedValue() as String? ?? "Sortie audio"
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr else { return L("Sortie audio") }
+        return name?.takeRetainedValue() as String? ?? L("Sortie audio")
     }
 }
 

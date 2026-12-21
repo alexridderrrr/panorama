@@ -10,9 +10,9 @@ struct RingsTile: View {
     @Environment(\.tileSize) private var size
 
     var body: some View {
-        let values = [("Processeur", monitor.now.cpu.total, palette.accent),
-                      ("Mémoire", monitor.now.memory.fraction, palette.second),
-                      ("Stockage", monitor.systemVolume?.fraction ?? 0, palette.third)]
+        let values = [(L("Processeur"), monitor.now.cpu.total, palette.accent),
+                      (L("Mémoire"), monitor.now.memory.fraction, palette.second),
+                      (L("Stockage"), monitor.systemVolume?.fraction ?? 0, palette.third)]
         Tile(.rings) {
             let rings = ZStack {
                 ForEach(values.indices, id: \.self) { index in
@@ -54,7 +54,7 @@ struct CoreMap: View {
 
     var body: some View {
         let order = monitor.machine.performanceCores + monitor.machine.efficiencyCores
-        let split = monitor.machine.performanceCores.count
+        let split = monitor.machine.performanceCores.count, names = monitor.machine.coreNames
         VStack(spacing: 6) {
             Canvas { context, space in
                 let columns = Monitor.historyLength, gap: CGFloat = 2, step: CGFloat = split > 0 && split < order.count ? 6 : 0
@@ -75,7 +75,8 @@ struct CoreMap: View {
             HStack {
                 Text("il y a 2 min")
                 Spacer()
-                Text("\(split) performance, \(order.count - split) efficacité")
+                Text(split == order.count ? L("\(split) cœurs")
+                     : "\(split) \(names.fast.lowercased()), \(order.count - split) \(names.slow.lowercased())")
                 Spacer()
                 Text("maintenant")
             }
@@ -143,14 +144,14 @@ struct MusicControls: View {
     var body: some View {
         Group {
             if music.isBlocked && music.track == nil {
-                Message("Autorisez Panorama dans Réglages Système > Confidentialité et sécurité > Automatisation.",
-                        action: "Ouvrir les réglages") {
+                Message(L("Autorisez Panorama dans Réglages Système > Confidentialité et sécurité > Automatisation."),
+                        action: L("Ouvrir les réglages")) {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
                         NSWorkspace.shared.open(url)
                     }
                 }
             } else if music.track == nil {
-                Message("Aucune musique en cours.", action: "Ouvrir le lecteur") { music.open() }
+                Message(L("Aucune musique en cours."), action: L("Ouvrir le lecteur")) { music.open() }
             } else {
                 HStack(spacing: 14) {
                     if !size.isNarrow {
@@ -182,10 +183,10 @@ struct UpNext: View {
             switch music.upcoming {
             case .loading: EmptyView()
             case .needsSpotify: SpotifyPrompt()
-            case .shuffled: note("La lecture aléatoire est active : Musique ne dit pas ce qui suit.")
-            case .unknown: note(spotify.problem ?? "Le lecteur ne donne pas la suite pour ce titre.")
+            case .shuffled: note(L("La lecture aléatoire est active : Musique ne dit pas ce qui suit."))
+            case .unknown: note(spotify.problem ?? L("Le lecteur ne donne pas la suite pour ce titre."))
             case .songs(let songs):
-                if songs.isEmpty { note("Rien après ce titre.") }
+                if songs.isEmpty { note(L("Rien après ce titre.")) }
                 ForEach(Array(songs.enumerated()), id: \.offset) { _, song in
                     SongRow(song: song, side: 22) { music.play(upcoming: song) }
                 }
@@ -237,7 +238,7 @@ struct SongSearchButton: View {
 
     var body: some View {
         if music.searchPlayer != nil {
-            TileButton("Chercher un titre", symbol: "magnifyingglass") { isOpen = true }
+            TileButton(L("Chercher un titre"), symbol: "magnifyingglass") { isOpen = true }
                 .popover(isPresented: $isOpen, arrowEdge: .bottom) { SongSearch { isOpen = false } }
         }
     }
@@ -278,7 +279,7 @@ struct SpotifyPrompt: View {
     @State private var isOpen = false
 
     var body: some View {
-        Message("Reliez votre compte pour voir et choisir les titres suivants.", action: "Relier Spotify") { isOpen = true }
+        Message(L("Reliez votre compte pour voir et choisir les titres suivants."), action: L("Relier Spotify")) { isOpen = true }
             .popover(isPresented: $isOpen, arrowEdge: .bottom) { SpotifySetup() }
     }
 }
@@ -292,19 +293,19 @@ private struct SpotifySetup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Relier Spotify").font(.headline)
-            step(1, "Sur le site développeur de Spotify, créez une app et cochez Web API.") {
+            step(1, L("Sur le site développeur de Spotify, créez une app et cochez Web API.")) {
                 Button("Ouvrir le site") {
                     if let url = URL(string: "https://developer.spotify.com/dashboard") { NSWorkspace.shared.open(url) }
                 }
             }
-            step(2, "Collez cette adresse dans Redirect URIs, puis enregistrez.") {
+            step(2, L("Collez cette adresse dans Redirect URIs, puis enregistrez.")) {
                 Button(copied ? "Copié" : "Copier \(SpotifyAccount.redirect)") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(SpotifyAccount.redirect, forType: .string)
                     copied = true
                 }
             }
-            step(3, "Copiez le Client ID de votre app et collez-le ici.") {
+            step(3, L("Copiez le Client ID de votre app et collez-le ici.")) {
                 TextField("Client ID", text: $client).textFieldStyle(.roundedBorder)
             }
             HStack {
@@ -433,10 +434,10 @@ private struct MusicButtons: View {
 
     var body: some View {
         HStack(spacing: compact ? 14 : 20) {
-            button("backward.fill", "Titre précédent", "previous track", 14)
+            button("backward.fill", L("Titre précédent"), "previous track", 14)
             button(music.track?.isPlaying == true ? "pause.fill" : "play.fill",
-                   music.track?.isPlaying == true ? "Pause" : "Lecture", "playpause", 20)
-            button("forward.fill", "Titre suivant", "next track", 14)
+                   music.track?.isPlaying == true ? "Pause" : L("Lire"), "playpause", 20)
+            button("forward.fill", L("Titre suivant"), "next track", 14)
         }
         .frame(maxWidth: .infinity)
     }
@@ -471,7 +472,7 @@ struct Message: View {
 struct CityButton: View {
     @State private var isOpen = false
     var body: some View {
-        TileButton("Choisir la ville", symbol: "location") { isOpen = true }
+        TileButton(L("Choisir la ville"), symbol: "location") { isOpen = true }
             .popover(isPresented: $isOpen, arrowEdge: .bottom) { CitySearch { isOpen = false } }
     }
 }
@@ -531,7 +532,7 @@ struct WeatherView: View {
                         if !size.isNarrow {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(now.text).font(.headline)
-                                Text("Ressenti \(degrees(forecast.current.apparent_temperature)), vent \(Int(forecast.current.wind_speed_10m.rounded())) km/h")
+                                Text("Ressenti \(degrees(forecast.current.apparent_temperature)), vent \(wind(forecast.current.wind_speed_10m))")
                                     .font(.callout).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8)
                             }
                         }
@@ -557,7 +558,15 @@ struct WeatherView: View {
         .onAppear { weather.activate() }
     }
 
-    private func degrees(_ value: Double) -> String { "\(Int(value.rounded()))°" }
+    // L'unité suit les réglages du Mac : °C ou °F, km/h ou mph.
+    private func degrees(_ value: Double) -> String {
+        let unit = UnitTemperature(forLocale: .autoupdatingCurrent, usage: .weather)
+        return "\(Int(Measurement(value: value, unit: UnitTemperature.celsius).converted(to: unit).value.rounded()))°"
+    }
+    private func wind(_ value: Double) -> String {
+        let unit = Locale.autoupdatingCurrent.measurementSystem == .metric ? UnitSpeed.kilometersPerHour : .milesPerHour
+        return "\(Int(Measurement(value: value, unit: UnitSpeed.kilometersPerHour).converted(to: unit).value.rounded())) \(unit.symbol)"
+    }
 
     private func icon(_ symbol: String, _ size: CGFloat) -> some View {
         Image(systemName: symbol).symbolRenderingMode(.multicolor).font(.system(size: size))
@@ -607,7 +616,7 @@ struct WeatherView: View {
 struct CityPrompt: View {
     @State private var isOpen = false
     var body: some View {
-        Message("Choisissez une ville pour commencer.", action: "Choisir une ville") { isOpen = true }
+        Message(L("Choisissez une ville pour commencer."), action: L("Choisir une ville")) { isOpen = true }
             .popover(isPresented: $isOpen, arrowEdge: .bottom) { CitySearch { isOpen = false } }
     }
 }
@@ -702,9 +711,9 @@ struct SunView: View {
     }
 
     private func caption(_ now: Double, _ rise: Double, _ set: Double) -> String {
-        if now < rise { return "Lever dans \(Format.duration(Int((rise - now) / 60)))" }
-        if now < set { return "Encore \(Format.duration(Int((set - now) / 60))) de jour" }
-        return "\(Format.duration(Int((set - rise) / 60))) de jour aujourd’hui"
+        if now < rise { return L("Lever dans \(Format.duration(Int((rise - now) / 60)))") }
+        if now < set { return L("Encore \(Format.duration(Int((set - now) / 60))) de jour") }
+        return L("\(Format.duration(Int((set - rise) / 60))) de jour aujourd’hui")
     }
 }
 
@@ -725,8 +734,8 @@ enum Moon {
     }
     static func light(_ date: Date) -> Double { (1 - cos(2 * .pi * age(date) / month)) / 2 }
     static func name(_ date: Date) -> String {
-        let names = ["Nouvelle lune", "Premier croissant", "Premier quartier", "Gibbeuse croissante",
-                     "Pleine lune", "Gibbeuse décroissante", "Dernier quartier", "Dernier croissant"]
+        let names = [L("Nouvelle lune"), L("Premier croissant"), L("Premier quartier"), L("Gibbeuse croissante"),
+                     L("Pleine lune"), L("Gibbeuse décroissante"), L("Dernier quartier"), L("Dernier croissant")]
         return names[Int((age(date) / month * 8).rounded()) % 8]
     }
     static func nextFull(_ date: Date) -> Date {
@@ -824,7 +833,9 @@ struct YearView: View {
                 }
                 .accessibilityHidden(true)
                 HStack {
-                    Text(size.isNarrow ? "\(count - day) jours" : "Encore \(count - day) jours")
+                    let left = count - day
+                    if size.isNarrow { Text(left == 1 ? "\(left) jour" : "\(left) jours") }
+                    else { Text(left == 1 ? "Encore \(left) jour" : "Encore \(left) jours") }
                     Spacer()
                     Text(Format.percent(Double(day) / Double(count))).foregroundStyle(Color.quiet)
                 }
@@ -856,7 +867,7 @@ struct PhotoTile: View {
                 .accessibilityLabel("Photo")
         } else {
             Tile(.photo) {
-                Message("Ajoutez une image qui vous fait plaisir.", action: "Choisir une photo") { choose() }
+                Message(L("Ajoutez une image qui vous fait plaisir."), action: L("Choisir une photo")) { choose() }
             }
         }
     }

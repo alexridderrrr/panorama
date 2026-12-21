@@ -101,7 +101,7 @@ struct HeaderBar: View {
             Spacer(minLength: 8)
             StatusBadges()
             HStack(spacing: 2) {
-                BarButton(floating ? "Ne plus garder au premier plan" : "Garder au premier plan",
+                BarButton(floating ? L("Ne plus garder au premier plan") : L("Garder au premier plan"),
                           symbol: floating ? "pin.fill" : "pin", isOn: floating) { floating.toggle() }
                 Menu {
                     Button("Moniteur d’activité", systemImage: "waveform.path.ecg") { Links.activityMonitor() }
@@ -116,7 +116,7 @@ struct HeaderBar: View {
                     Button("Terminé") { store.isEditing = false }
                         .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(palette.accent)
                 } else {
-                    BarButton("Personnaliser", symbol: "slider.horizontal.3") { store.customize(.window) }
+                    BarButton(L("Personnaliser"), symbol: "slider.horizontal.3") { store.customize(.window) }
                 }
             }
         }
@@ -182,7 +182,7 @@ struct StatusBadges: View {
     private func badges(withText: Bool) -> some View {
         HStack(spacing: 14) {
             if monitor.alerts.isEmpty {
-                badge("Tout va bien", "checkmark.circle.fill", Palette.good, withText)
+                badge(L("Tout va bien"), "checkmark.circle.fill", Palette.good, withText)
             }
             ForEach(monitor.alerts) { alert in
                 badge(alert.text, alert.level == .critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill",

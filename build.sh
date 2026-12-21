@@ -23,6 +23,11 @@ wait $ICON
 
 cp Resources/Glyph.svg "$APP/Contents/Resources/"
 
+# Les textes du code sont en français : le fichier français se déduit de l'anglais.
+cp -R Resources/en.lproj "$APP/Contents/Resources/"
+mkdir "$APP/Contents/Resources/fr.lproj"
+sed -E 's/^("([^"\\]|\\.)*") = .*$/\1 = \1;/' Resources/en.lproj/Localizable.strings > "$APP/Contents/Resources/fr.lproj/Localizable.strings"
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -33,10 +38,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Panorama</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.4.1</string>
-  <key>CFBundleVersion</key><string>6</string>
-  <key>CFBundleDevelopmentRegion</key><string>fr</string>
-  <key>CFBundleLocalizations</key><array><string>fr</string></array>
+  <key>CFBundleShortVersionString</key><string>1.5</string>
+  <key>CFBundleVersion</key><string>7</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>

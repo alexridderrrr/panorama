@@ -27,7 +27,7 @@ struct ProcessorTile: View {
                     if size.w >= 4 { bars }
                 }
             } else {
-                BigValue(value: Format.percent(cpu.total), caption: size.isNarrow ? nil : "système \(Format.percent(cpu.system))",
+                BigValue(value: Format.percent(cpu.total), caption: size.isNarrow ? nil : L("système \(Format.percent(cpu.system))"),
                          size: size.isTall ? 44 : 36)
                 chart(showsTime: size.isTall && !size.isNarrow)
                 if size.isTall {
@@ -45,17 +45,17 @@ struct ProcessorTile: View {
     @ViewBuilder
     private var details: some View {
         InfoRow(label: "Apps", value: Format.percent(monitor.now.cpu.user))
-        InfoRow(label: "Système", value: Format.percent(monitor.now.cpu.system))
-        InfoRow(label: "Température", value: thermal)
+        InfoRow(label: L("Système"), value: Format.percent(monitor.now.cpu.system))
+        InfoRow(label: L("Température"), value: thermal)
     }
 
     @ViewBuilder
     private var bars: some View {
         if !monitor.machine.performanceCores.isEmpty {
-            CoreBars(title: "Performance", values: cores(monitor.machine.performanceCores))
+            CoreBars(title: monitor.machine.coreNames.fast, values: cores(monitor.machine.performanceCores))
         }
         if !monitor.machine.efficiencyCores.isEmpty {
-            CoreBars(title: "Efficacité", values: cores(monitor.machine.efficiencyCores))
+            CoreBars(title: monitor.machine.coreNames.slow, values: cores(monitor.machine.efficiencyCores))
         }
     }
 
@@ -64,16 +64,16 @@ struct ProcessorTile: View {
     }
 
     private func chart(showsTime: Bool) -> some View {
-        HistoryChart(series: [Series(name: "Processeur", color: palette.accent, points: monitor.cpu)],
+        HistoryChart(series: [Series(name: L("Processeur"), color: palette.accent, points: monitor.cpu)],
                      tick: monitor.tick, top: 1, showsTime: showsTime, format: Format.percent)
     }
 
     private var thermal: String {
         switch monitor.now.thermal {
-        case .nominal: "Normale"
-        case .fair: "Tiède"
-        case .serious: "Élevée"
-        case .critical: "Critique"
+        case .nominal: L("Normale")
+        case .fair: L("Tiède")
+        case .serious: L("Élevée")
+        case .critical: L("Critique")
         @unknown default: "—"
         }
     }
@@ -90,17 +90,17 @@ struct MemoryTile: View {
         let memory = monitor.now.memory
         let total = Double(max(memory.total, 1))
         Tile(.memory) {
-            BigValue(value: Format.memory(memory.used), caption: size.isNarrow ? nil : "sur \(Format.memory(memory.total))",
+            BigValue(value: Format.memory(memory.used), caption: size.isNarrow ? nil : L("sur \(Format.memory(memory.total))"),
                      size: size.isNarrow ? 32 : 34)
             SegmentedMeter(parts: [(Double(memory.app) / total, palette.accent),
                                    (Double(memory.wired) / total, palette.second),
                                    (Double(memory.compressed) / total, palette.third)])
             VStack(spacing: 5) {
                 InfoRow(label: "Apps", value: Format.memory(memory.app), color: palette.accent)
-                InfoRow(label: "Résidente", value: Format.memory(memory.wired), color: palette.second)
-                InfoRow(label: "Compressée", value: Format.memory(memory.compressed), color: palette.third)
+                InfoRow(label: L("Résidente"), value: Format.memory(memory.wired), color: palette.second)
+                InfoRow(label: L("Compressée"), value: Format.memory(memory.compressed), color: palette.third)
                 if !size.isNarrow || size.isTall {
-                    InfoRow(label: size.isNarrow ? "Échange" : "Échange sur disque", value: Format.memory(memory.swap))
+                    InfoRow(label: size.isNarrow ? L("Échange") : L("Échange sur disque"), value: Format.memory(memory.swap))
                 }
             }
             if size.isTall {
@@ -125,9 +125,9 @@ struct GraphicsTile: View {
             }
         }) {
             BigValue(value: Format.percent(monitor.now.gpu.usage),
-                     caption: size.isNarrow ? nil : "\(Format.memory(monitor.now.gpu.memory)) utilisés",
+                     caption: size.isNarrow ? nil : L("\(Format.memory(monitor.now.gpu.memory)) utilisés"),
                      size: size.isNarrow ? 36 : 34)
-            HistoryChart(series: [Series(name: "Graphismes", color: palette.accent, points: monitor.gpu)],
+            HistoryChart(series: [Series(name: L("Graphismes"), color: palette.accent, points: monitor.gpu)],
                          tick: monitor.tick, top: 1, showsTime: size.isTall && !size.isNarrow, format: Format.percent)
         }
     }
@@ -151,18 +151,18 @@ struct StorageTile: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: 190)
                 } else {
-                    BigValue(value: Format.disk(disk.free), caption: size.isNarrow ? "libres" : "disponibles")
+                    BigValue(value: Format.disk(disk.free), caption: size.isNarrow ? L("libres") : L("disponibles"))
                     Meter(value: disk.fraction, color: palette.severity(disk.fraction))
                 }
                 if size.isNarrow {
                     Text("\(Format.disk(disk.used)) utilisés sur \(Format.disk(disk.total))")
                         .font(.callout).foregroundStyle(Color.quiet)
                 } else {
-                    InfoRow(label: disk.name, value: "\(Format.disk(disk.used)) sur \(Format.disk(disk.total))")
+                    InfoRow(label: disk.name, value: L("\(Format.disk(disk.used)) sur \(Format.disk(disk.total))"))
                 }
                 if !size.isSmall {
                     ForEach(others.prefix(size.isTall ? 4 : 2)) { volume in
-                        InfoRow(label: volume.name, value: "\(Format.disk(volume.free)) libres")
+                        InfoRow(label: volume.name, value: L("\(Format.disk(volume.free)) libres"))
                     }
                 }
             }
@@ -220,17 +220,17 @@ struct BatteryTile: View {
                 } else {
                     VStack(spacing: 5) {
                         if let health = monitor.batteryHealth {
-                            InfoRow(label: size.isNarrow ? "Santé" : "Capacité maximale", value: "\(health)\u{202F}%")
+                            InfoRow(label: size.isNarrow ? L("Santé") : L("Capacité maximale"), value: Format.percent(Double(health) / 100))
                         }
                         if let cycles = battery.cycles { InfoRow(label: "Cycles", value: "\(cycles)") }
                         if let watts = battery.systemWatts {
-                            InfoRow(label: size.isNarrow ? "Consommation" : "Consommation du Mac",
+                            InfoRow(label: size.isNarrow ? L("Consommation") : L("Consommation du Mac"),
                                     value: "\(watts.formatted(.number.precision(.fractionLength(1)))) W")
                         }
                     }
                 }
             } else {
-                BigValue(value: "Secteur", size: 30)
+                BigValue(value: L("Secteur"), size: 30)
                 Text("Ce Mac n’a pas de batterie.").font(.callout).foregroundStyle(Color.quiet)
             }
         }
@@ -238,10 +238,10 @@ struct BatteryTile: View {
 
     private func state(_ battery: BatteryReading) -> String {
         if battery.charging {
-            return battery.minutesLeft.map { "pleine dans \(Format.duration($0))" } ?? "en charge"
+            return battery.minutesLeft.map { L("pleine dans \(Format.duration($0))") } ?? L("en charge")
         }
-        if battery.plugged { return battery.adapterWatts.map { "sur secteur, \($0) W" } ?? "sur secteur" }
-        return battery.minutesLeft.map { "encore \(Format.duration($0))" } ?? "sur batterie"
+        if battery.plugged { return battery.adapterWatts.map { L("sur secteur, \($0) W") } ?? L("sur secteur") }
+        return battery.minutesLeft.map { L("encore \(Format.duration($0))") } ?? L("sur batterie")
     }
 }
 
@@ -255,15 +255,15 @@ struct NetworkTile: View {
     var body: some View {
         let network = monitor.now.network
         Tile(.network, accessory: {
-            Text(network.interface == nil ? "Hors ligne" : network.name ?? network.interface ?? "")
+            Text(network.interface == nil ? L("Hors ligne") : network.name ?? network.interface ?? "")
                 .font(.callout).foregroundStyle(Color.quiet)
         }) {
             VStack(spacing: 5) {
                 NetworkRates()
-                if !size.isSmall { InfoRow(label: size.isNarrow ? "Adresse" : "Adresse locale", value: network.address ?? "—") }
+                if !size.isSmall { InfoRow(label: size.isNarrow ? L("Adresse") : L("Adresse locale"), value: network.address ?? "—") }
             }
-            HistoryChart(series: [Series(name: "Réception", color: palette.accent, points: monitor.down),
-                                  Series(name: "Envoi", color: palette.second, points: monitor.up)],
+            HistoryChart(series: [Series(name: L("Réception"), color: palette.accent, points: monitor.down),
+                                  Series(name: L("Envoi"), color: palette.second, points: monitor.up)],
                          tick: monitor.tick, top: Format.ceiling(monitor.down + monitor.up),
                          showsTime: size.isTall && !size.isNarrow, format: Format.rate)
         }
@@ -276,8 +276,8 @@ struct NetworkRates: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            InfoRow(label: "Réception", value: Format.rate(monitor.now.network.down), color: palette.accent)
-            InfoRow(label: "Envoi", value: Format.rate(monitor.now.network.up), color: palette.second)
+            InfoRow(label: L("Réception"), value: Format.rate(monitor.now.network.down), color: palette.accent)
+            InfoRow(label: L("Envoi"), value: Format.rate(monitor.now.network.up), color: palette.second)
         }
     }
 }
@@ -290,8 +290,8 @@ struct DiskActivityTile: View {
     var body: some View {
         Tile(.diskActivity) {
             DiskRates()
-            HistoryChart(series: [Series(name: "Lecture", color: palette.accent, points: monitor.diskRead),
-                                  Series(name: "Écriture", color: palette.second, points: monitor.diskWrite)],
+            HistoryChart(series: [Series(name: L("Lecture"), color: palette.accent, points: monitor.diskRead),
+                                  Series(name: L("Écriture"), color: palette.second, points: monitor.diskWrite)],
                          tick: monitor.tick, top: Format.ceiling(monitor.diskRead + monitor.diskWrite),
                          showsTime: size.isTall && !size.isNarrow, format: Format.rate)
         }
@@ -304,8 +304,8 @@ struct DiskRates: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            InfoRow(label: "Lecture", value: Format.rate(monitor.now.disk.read), color: palette.accent)
-            InfoRow(label: "Écriture", value: Format.rate(monitor.now.disk.write), color: palette.second)
+            InfoRow(label: L("Lecture"), value: Format.rate(monitor.now.disk.read), color: palette.accent)
+            InfoRow(label: L("Écriture"), value: Format.rate(monitor.now.disk.write), color: palette.second)
         }
     }
 }

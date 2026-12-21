@@ -51,7 +51,7 @@ struct Customizer: View {
     @ViewBuilder
     private var windowSections: some View {
         ForEach(WidgetKind.Category.allCases) { category in
-            Section(category.rawValue) {
+            Section(category.title) {
                 ForEach(category.kinds) { kind in
                     WidgetRow(kind: kind, isOn: store.contains(kind)) {
                         withAnimation(.smooth) { store.toggle(kind) }
@@ -77,7 +77,7 @@ struct Customizer: View {
             }
         }
         Section("Ajouter") {
-            ForEach(WidgetKind.allCases.filter { !desktop.contains($0) }) { kind in
+            ForEach(WidgetKind.available.filter { !desktop.contains($0) }) { kind in
                 WidgetRow(kind: kind, isOn: false) { desktop.toggle(kind) }
             }
         }
@@ -100,7 +100,7 @@ struct Customizer: View {
             .onMove { store.menu.move(fromOffsets: $0, toOffset: $1) }
         }
         Section("Ajouter") {
-            ForEach(WidgetKind.allCases.filter { $0.menuStyle != .unavailable && !store.menu.contains($0) }) { kind in
+            ForEach(WidgetKind.available.filter { $0.menuStyle != .unavailable && !store.menu.contains($0) }) { kind in
                 WidgetRow(kind: kind, isOn: false) { withAnimation(.smooth) { store.toggleMenu(kind) } }
             }
         }
@@ -115,7 +115,7 @@ struct StyleEditor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                section("Couleurs") {
+                section(L("Couleurs")) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
                         ForEach(Theme.allCases) { option in
                             Swatch(title: option.title, colors: option.palette,
@@ -129,7 +129,7 @@ struct StyleEditor: View {
                         get: { theme.palette.accent },
                         set: { theme.style.customAccent = NSColor($0).hex }), supportsOpacity: false)
                 }
-                section("Fond") {
+                section(L("Fond")) {
                     Picker("Fond", selection: $theme.style.background) {
                         Text("Bureau").tag(Style.Background.desktop)
                         Text("Dégradé").tag(Style.Background.gradient)
@@ -151,19 +151,19 @@ struct StyleEditor: View {
                             }
                         }
                         if theme.image != nil {
-                            slider("Flou", $theme.style.blur, 0...60)
-                            slider("Voile", $theme.style.dim, 0...0.8)
+                            slider(L("Flou"), $theme.style.blur, 0...60)
+                            slider(L("Voile"), $theme.style.dim, 0...0.8)
                         }
                     }
                 }
-                section("Verre") {
+                section(L("Verre")) {
                     Picker("Verre", selection: $theme.style.clearGlass) {
                         Text("Normal").tag(false)
                         Text("Transparent").tag(true)
                     }
                     .pickerStyle(.segmented).labelsHidden()
                 }
-                section("Apparence") {
+                section(L("Apparence")) {
                     Picker("Apparence", selection: $theme.style.mode) {
                         Text("Auto").tag(Style.Mode.auto)
                         Text("Clair").tag(Style.Mode.light)
