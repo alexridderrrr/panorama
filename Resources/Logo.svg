@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Panorama</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0E3D7E"/>
+      <stop offset="0.62" stop-color="#338CED"/>
+      <stop offset="1" stop-color="#84C4FA"/>
+    </linearGradient>
+    <linearGradient id="back" x1="0" y1="520" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="600" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.94"/>
+      <stop offset="1" stop-color="#BFE6FF" stop-opacity="0.60"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="0.4" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.35"/>
+    </linearGradient>
+    <clipPath id="body"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  </defs>
+  <g clip-path="url(#body)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#sky)"/>
+    <!-- Le soleil est une jauge -->
+    <circle cx="512" cy="478" r="168" fill="none" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="64"/>
+    <path d="M344 478 A168 168 0 0 1 630.8 359.2" fill="none" stroke="#FFFFFF" stroke-width="64" stroke-linecap="round"/>
+    <!-- Les collines sont des courbes d'activité -->
+    <path d="M100 676 C220 676 270 540 392 540 C540 540 590 700 730 700 C810 700 860 640 924 620 V924 H100 Z" fill="url(#back)"/>
+    <path d="M100 748 C200 748 270 806 392 806 C560 806 610 622 760 622 C840 622 880 660 924 690 V924 H100 Z" fill="url(#front)"/>
+  </g>
+  <rect x="103" y="103" width="818" height="818" rx="183" fill="none" stroke="url(#rim)" stroke-width="6"/>
+</svg>
