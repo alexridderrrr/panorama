@@ -344,7 +344,7 @@ private struct DesktopGlass: View {
 }
 
 /// Reflet du bord : macOS ne le dessine pas sur une fenêtre en arrière-plan.
-private struct GlassRim: View {
+struct GlassRim: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 26)
             .strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.12), .white.opacity(0.08), .white.opacity(0.36)],
@@ -411,7 +411,7 @@ struct DesktopMap: View {
         RoundedRectangle(cornerRadius: 26 * frame.height / max(desktop.baseSize(of: item.tile).height, 1))
             .fill((item.tile.tint?.palette ?? theme.palette).accent.opacity(0.75))
             .overlay {
-                Image(systemName: item.id.symbol).font(.system(size: min(frame.width, frame.height) * 0.36)).foregroundStyle(.white)
+                Image(systemName: item.id.symbol).font(.system(size: min(frame.width, frame.height) * 0.36)).foregroundStyle((item.tile.tint?.palette ?? theme.palette).onAccent)
             }
             .frame(width: frame.width, height: frame.height)
             .help(item.id.title).accessibilityLabel(item.id.title)

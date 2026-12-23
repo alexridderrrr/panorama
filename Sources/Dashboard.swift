@@ -8,6 +8,8 @@ struct Dashboard: View {
     @AppStorage("floating") private var floating = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var width: CGFloat = 0
+    @State private var height: CGFloat = 0
+    @State private var columns: Int?
     @State private var position = ScrollPosition()
     @State private var isFullScreen = false
 
@@ -17,13 +19,16 @@ struct Dashboard: View {
         let full = max(1, width - 2 * Self.margin)
         // En mode Personnaliser, la grille rétrécit d'un bloc : les tuiles gardent leur place exacte.
         let available = store.isEditing ? max(1, full - Self.panel) : full
+        let fill = height - HeaderBar.height - 24
         HStack(alignment: .top, spacing: 0) {
             ScrollView {
                 Group {
-                    if store.isEditing && store.area == .menuBar { MenuBarPreview() } else if store.isEditing && store.area == .desktop {
-                        DesktopMap()
-                    } else if width > 0 {
-                        Board(width: full, scale: available / full)
+                    switch store.isEditing ? store.area : .window {
+                    case .menuBar: MenuBarPreview()
+                    case .desktop: DesktopMap()
+                    case .island: IslandPreview()
+                    case .standby: StandbyPreview()
+                    case .window, .style: if width > 0 { Board(width: full, fill: fill * full / available, columns: columns, scale: available / full) }
                     }
                 }
                 .padding(.horizontal, Self.margin)
@@ -42,24 +47,35 @@ struct Dashboard: View {
         .safeAreaBar(edge: .top, spacing: 0) { HeaderBar(floating: $floating, isFullScreen: isFullScreen) }
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 640, minHeight: 480)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            CGSize(width: proxy.size.width, height: proxy.size.height + proxy.safeAreaInsets.top)
+        } action: { (width, height) = ($0.width, $0.height); fit() }
+        .onChange(of: store.composition) { fit() }
+        // Pas pendant qu'on déplace une tuile : la grille changerait sous la main.
+        .onChange(of: store.isEditing) { withAnimation(reduceMotion ? nil : .smooth) { fit() } }
         .animation(reduceMotion ? nil : .smooth, value: store.isEditing)
         .background { Backdrop(hidesDesktop: isFullScreen).ignoresSafeArea() }
         .background(WindowSetup(floating: floating, isFullScreen: $isFullScreen))
         .containerBackground(.clear, for: .window)
         .onChange(of: store.revealed) {
-            guard let kind = store.revealed, let frame = BoardLayout(store.tiles, width: full).frames[kind] else { return }
+            guard let kind = store.revealed, let frame = BoardLayout(store.tiles, width: full, fill: fill, columns: columns).frames[kind] else { return }
             withAnimation(reduceMotion ? nil : .smooth) { position.scrollTo(y: max(0, frame.minY * available / full - 40)) }
             store.revealed = nil
         }
         .onAppear {
             desktop.openMain = {
+                AppDelegate.showInDock()
                 openWindow(id: "main")
                 NSApp.activate()
             }
             // Sinon la note prend le clavier dès l'ouverture.
             DispatchQueue.main.async { NSApp.windows.first { $0.isMainWindow }?.makeFirstResponder(nil) }
         }
+    }
+
+    private func fit() {
+        guard width > 0 else { return }
+        columns = BoardLayout.columns(store.tiles, width: max(1, width - 2 * Self.margin), fill: height - HeaderBar.height - 24)
     }
 }
 
@@ -81,7 +97,10 @@ enum Links {
 
 /// Une seule barre de verre, qui contient aussi les boutons de la fenêtre. Les tuiles défilent dessous.
 struct HeaderBar: View {
+    static let height: CGFloat = 52
     @EnvironmentObject private var monitor: Monitor
+    @EnvironmentObject private var standby: StandbyStore
+    @Environment(\.isCalm) private var isCalm
     @EnvironmentObject private var store: LayoutStore
     @Environment(\.palette) private var palette
     @Binding var floating: Bool
@@ -94,13 +113,14 @@ struct HeaderBar: View {
                 .resizable().scaledToFit().frame(width: 34, height: 34).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(monitor.machine.name).font(.system(size: 14, weight: .semibold))
-                Text("\(monitor.machine.model) · \(monitor.machine.os) · allumé depuis \(Format.uptime(since: monitor.machine.boot))")
-                    .font(.caption).foregroundStyle(Color.quiet)
+                if !isCalm { Text("\(monitor.machine.model) · \(monitor.machine.os) · allumé depuis \(Format.uptime(since: monitor.machine.boot))")
+                    .font(.caption).foregroundStyle(Color.quiet) }
             }
             .lineLimit(1)
             Spacer(minLength: 8)
             StatusBadges()
             HStack(spacing: 2) {
+                BarButton(standby.isShown ? L("Quitter la veille") : L("Mettre en veille"), symbol: "moon.stars", isOn: standby.isShown) { standby.toggle() }
                 BarButton(floating ? L("Ne plus garder au premier plan") : L("Garder au premier plan"),
                           symbol: floating ? "pin.fill" : "pin", isOn: floating) { floating.toggle() }
                 Menu {
@@ -113,8 +133,11 @@ struct HeaderBar: View {
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 .help("Ouvrir les outils de macOS").accessibilityLabel("Ouvrir les outils de macOS")
                 if store.isEditing {
-                    Button("Terminé") { store.isEditing = false }
-                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(palette.accent)
+                    Button { store.isEditing = false } label: {
+                        Text("Terminé").fontWeight(.medium).foregroundStyle(palette.onAccent)
+                            .padding(.horizontal, 14).frame(height: 26).background(palette.accent, in: .capsule).contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
                 } else {
                     BarButton(L("Personnaliser"), symbol: "slider.horizontal.3") { store.customize(.window) }
                 }
@@ -208,6 +231,8 @@ struct Board: View {
     @EnvironmentObject private var store: LayoutStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let width: CGFloat
+    let fill: CGFloat
+    var columns: Int?
     let scale: CGFloat
     @State private var drag: Drag?
     @State private var stretch: Stretch?
@@ -222,7 +247,7 @@ struct Board: View {
     private struct Stretch { let kind: WidgetKind, start: CGSize }
 
     var body: some View {
-        let layout = BoardLayout(store.tiles, width: width)
+        let layout = BoardLayout(store.tiles, width: width, fill: fill, columns: columns)
         // Pas de GlassEffectContainer : les tuiles se croisent sans fondre l'une dans l'autre.
         ZStack(alignment: .topLeading) {
             Color.clear
@@ -260,7 +285,7 @@ struct Board: View {
                                 location: value.location)
                 }
                 drag?.location = value.location
-                let hit = BoardLayout(store.tiles, width: width).frames.first {
+                let hit = BoardLayout(store.tiles, width: width, fill: fill, columns: columns).frames.first {
                     $0.key != kind && $0.value.contains(value.location)
                 }
                 let onRight = hit.map { value.location.x > $0.value.midX } ?? false
@@ -382,19 +407,50 @@ struct ResizeHandle: View {
     }
 }
 
+/// Un bout de barre des menus, avec l'icône de Panorama et ce qui l'accompagne.
+struct MenuStrip: View {
+    @EnvironmentObject private var monitor: Monitor
+    let text: MenuText
+    var isSmall = false
+
+    var body: some View {
+        HStack(spacing: isSmall ? 6 : 9) {
+            Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                Image(nsImage: MenuBarLabel.glyph).resizable().scaledToFit().frame(width: 15, height: 15)
+                let value = text.value(monitor)
+                if !value.isEmpty { Text(value).monospacedDigit().fixedSize() }
+            }
+            .padding(.horizontal, 7).frame(maxHeight: .infinity)
+            .background(.primary.opacity(0.16), in: .capsule)
+            if !isSmall { Image(systemName: "wifi").foregroundStyle(Color.quiet) }
+            Image(systemName: "switch.2").foregroundStyle(Color.quiet)
+        }
+        .font(.system(size: isSmall ? 11 : 11.5, weight: .medium))
+        .padding(.vertical, 3).padding(.leading, isSmall ? 2 : 6).padding(.trailing, isSmall ? 7 : 10)
+        .background(.primary.opacity(0.08), in: .capsule)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Aperçu fidèle du panneau pendant qu'on le compose.
 struct MenuBarPreview: View {
     @EnvironmentObject private var monitor: Monitor
     @EnvironmentObject private var store: LayoutStore
+    @AppStorage("menuBar") private var menuBar = true
+    @AppStorage("menuText") private var menuText = MenuText.none
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack { Text(monitor.machine.name).font(.headline); Spacer() }
-            MenuBarContent(kinds: store.menu)
+        VStack(spacing: 10) {
+            if menuBar { MenuStrip(text: menuText).frame(width: 340, height: 30) }
+            VStack(spacing: 12) {
+                HStack { Text(monitor.machine.name).font(.headline); Spacer() }
+                MenuBarContent(kinds: store.menu)
+            }
+            .padding(16)
+            .frame(width: 340)
+            .tileGlass()
         }
-        .padding(16)
-        .frame(width: 340)
-        .tileGlass()
         .frame(maxWidth: .infinity)
         .padding(.top, 16)
     }

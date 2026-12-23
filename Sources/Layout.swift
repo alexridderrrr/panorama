@@ -242,20 +242,52 @@ enum MenuText: String, CaseIterable, Identifiable {
     }
 }
 
+// MARK: - Compositions
+
+/// Des panneaux prêts à l'emploi. Chacun garde ses propres retouches ; « Ma disposition » n'est jamais écrasée.
+enum Composition: String, CaseIterable, Identifiable {
+    case mine, essential, play, listen, work
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .mine: L("La mienne")
+        case .essential: L("Essentiel")
+        case .play: L("Jeu")
+        case .listen: L("Musique")
+        case .work: L("Travail")
+        }
+    }
+
+    /// Pensées pour six colonnes et trois rangées, sans trou.
+    var tiles: [TileConfig] {
+        func tile(_ kind: WidgetKind, _ w: Int, _ h: Int) -> TileConfig { TileConfig(kind, TileSize(w: w, h: h)) }
+        let power = tile(Sampler.hasBattery ? .battery : .storage, 1, 1)
+        switch self {
+        case .mine: return []
+        case .essential: return [tile(.clock, 2, 2), tile(.music, 2, 2), tile(.weather, 2, 2),
+                                 tile(.rings, 2, 1), power, tile(.calendar, 1, 1), tile(.tasks, 2, 1)]
+        case .play: return [tile(.processor, 3, 2), tile(.graphics, 3, 2),
+                            tile(.memory, 2, 1), tile(.network, 2, 1), tile(.music, 2, 1)]
+        case .listen: return [tile(.music, 4, 2), tile(.clock, 2, 2), tile(.sound, 2, 1), tile(.weather, 2, 1), tile(.sun, 2, 1)]
+        case .work: return [tile(.calendar, 2, 2), tile(.tasks, 2, 2), tile(.clock, 2, 2),
+                            tile(.timer, 2, 1), tile(.note, 2, 1), tile(.countdown, 1, 1), power]
+        }
+    }
+}
+
 // MARK: - Disposition enregistrée
 
 @MainActor
 final class LayoutStore: ObservableObject {
-    enum Area { case window, style, desktop, menuBar }
+    enum Area: CaseIterable { case window, style, desktop, island, standby, menuBar }
 
-    static let defaultTiles: [TileConfig] = [
-        TileConfig(.processor), TileConfig(.storage), TileConfig(Sampler.hasBattery ? .battery : .machine),
-        TileConfig(.memory), TileConfig(.network), TileConfig(.apps),
-        TileConfig(.graphics), TileConfig(.clock), TileConfig(.screens),
-    ]
     static let defaultMenu: [WidgetKind] = [.processor, .memory, .storage, Sampler.hasBattery ? .battery : .graphics]
 
     @Published var tiles: [TileConfig] { didSet { save(tiles, "tiles") } }
+    @Published private(set) var composition: Composition { didSet { UserDefaults.standard.set(composition.rawValue, forKey: "composition") } }
+    /// Les panneaux que l'on a quittés, tels qu'on les a laissés.
+    @Published private var kept: [String: [TileConfig]] { didSet { save(kept, "compositions") } }
     @Published var menu: [WidgetKind] { didSet { save(menu, "menuItems") } }
     @Published var launchApps: [String] { didSet { UserDefaults.standard.set(launchApps, forKey: "launchApps") } }
     @Published var isEditing = false
@@ -264,7 +296,12 @@ final class LayoutStore: ObservableObject {
     @Published var area = Area.window
 
     init() {
-        tiles = Self.load("tiles") ?? Self.defaultTiles
+        let saved: [TileConfig]? = Self.load("tiles")
+        tiles = saved ?? Composition.essential.tiles
+        // Un panneau d'avant la version 2 est celui de l'utilisateur.
+        composition = UserDefaults.standard.string(forKey: "composition").flatMap(Composition.init) ?? (saved == nil ? .essential : .mine)
+        kept = UserDefaults.standard.data(forKey: "compositions")
+            .flatMap { try? JSONDecoder().decode([String: [Lossy<TileConfig>]].self, from: $0) }?.mapValues { $0.compactMap(\.value) } ?? [:]
         menu = Self.load("menuItems") ?? Self.defaultMenu
         launchApps = UserDefaults.standard.stringArray(forKey: "launchApps")
             ?? ["/Applications/Safari.app", "/System/Applications/Mail.app", "/System/Applications/Calendar.app",
@@ -272,6 +309,22 @@ final class LayoutStore: ObservableObject {
     }
 
     func contains(_ kind: WidgetKind) -> Bool { tiles.contains { $0.kind == kind } }
+
+    /// Les tuiles d'une composition, avec ses retouches.
+    func tiles(of composition: Composition) -> [TileConfig] {
+        composition == self.composition ? tiles : kept[composition.rawValue] ?? composition.tiles
+    }
+    /// « La mienne » n'existe qu'une fois composée.
+    var compositions: [Composition] {
+        Composition.allCases.filter { $0 != .mine || composition == .mine || kept[$0.rawValue] != nil }
+    }
+    func apply(_ next: Composition) {
+        guard next != composition else { return }
+        let tiles = tiles(of: next)
+        kept[composition.rawValue] = self.tiles
+        composition = next
+        self.tiles = tiles
+    }
 
     func toggle(_ kind: WidgetKind) {
         if contains(kind) { tiles.removeAll { $0.kind == kind } } else {
@@ -302,12 +355,18 @@ final class LayoutStore: ObservableObject {
         move(kind, to: index + offset)
     }
 
+    /// Pose un widget du panneau à la place d'un autre, qui se décale.
+    func moveMenu(_ kind: WidgetKind, to target: WidgetKind) {
+        guard kind != target, let from = menu.firstIndex(of: kind), let to = menu.firstIndex(of: target) else { return }
+        menu.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+    }
+
     func toggleMenu(_ kind: WidgetKind) {
         if menu.contains(kind) { menu.removeAll { $0 == kind } } else { menu.append(kind) }
     }
 
     func reset() {
-        if area == .menuBar { menu = Self.defaultMenu } else { tiles = Self.defaultTiles }
+        if area == .menuBar { menu = Self.defaultMenu } else { tiles = composition == .mine ? Composition.essential.tiles : composition.tiles }
     }
 
     func customize(_ area: Area) {
@@ -336,17 +395,18 @@ private struct Lossy<Item: Decodable>: Decodable {
 
 /// Range les tuiles dans une grille de carrés, chacune dans la première place libre assez grande.
 struct BoardLayout {
-    static let gap: CGFloat = 14, rowHeight: CGFloat = 220
+    static let gap: CGFloat = 14
 
     private(set) var frames: [WidgetKind: CGRect] = [:]
     private(set) var height: CGFloat = 0
-    let columns: Int, column: CGFloat
+    let columns: Int, column: CGFloat, rowHeight: CGFloat
 
-    init(_ tiles: [TileConfig], width: CGFloat) {
-        let columns = max(2, Int((width + Self.gap) / (214 + Self.gap)))
+    /// `fill` : hauteur à remplir. Les rangées s'étirent pour finir au bord de la fenêtre, tant qu'elles restent belles.
+    init(_ tiles: [TileConfig], width: CGFloat, fill: CGFloat = 0, columns wanted: Int? = nil) {
+        let columns = wanted ?? Self.most(width)
         column = max(1, (width - Self.gap * CGFloat(columns - 1)) / CGFloat(columns))
         self.columns = columns
-        var rows: [[Bool]] = []
+        var rows: [[Bool]] = [], places: [(kind: WidgetKind, row: Int, column: Int, w: Int, h: Int)] = []
         func isFree(_ row: Int, _ first: Int, _ w: Int, _ h: Int) -> Bool {
             (row..<(row + h)).allSatisfy { $0 >= rows.count || !rows[$0][first..<(first + w)].contains(true) }
         }
@@ -360,16 +420,34 @@ struct BoardLayout {
             let start = first ?? 0
             while rows.count < row + h { rows.append(Array(repeating: false, count: columns)) }
             for line in row..<(row + h) { for index in start..<(start + w) { rows[line][index] = true } }
-            frames[tile.kind] = CGRect(x: CGFloat(start) * (column + Self.gap), y: CGFloat(row) * (Self.rowHeight + Self.gap),
-                                       width: Self.length(w, column), height: Self.length(h, Self.rowHeight))
+            places.append((tile.kind, row, start, w, h))
         }
-        height = max(0, Self.length(rows.count, Self.rowHeight))
+        let count = CGFloat(max(rows.count, 1))
+        rowHeight = min(max((fill - Self.gap * (count - 1)) / count, 204), 330).rounded(.down)
+        for place in places {
+            frames[place.kind] = CGRect(x: CGFloat(place.column) * (column + Self.gap), y: CGFloat(place.row) * (rowHeight + Self.gap),
+                                        width: Self.length(place.w, column), height: Self.length(place.h, rowHeight))
+        }
+        height = max(0, Self.length(rows.count, rowHeight))
+    }
+
+    private static func most(_ width: CGFloat) -> Int { max(2, Int((width + gap) / (214 + gap))) }
+
+    /// Le nombre de colonnes qui remplit la fenêtre avec les cases les plus carrées possible.
+    static func columns(_ tiles: [TileConfig], width: CGFloat, fill: CGFloat) -> Int {
+        let most = most(width), least = max(2, min(most, Int((width / 330).rounded(.up))))
+        func stretch(_ count: Int) -> CGFloat {
+            let layout = BoardLayout(tiles, width: width, fill: fill, columns: count)
+            // Une grille plus haute que la fenêtre oblige à défiler.
+            return abs(log(layout.rowHeight / layout.column)) + max(0, layout.height - fill) / max(fill, 1) + max(0, fill - layout.height) / max(fill, 1)
+        }
+        return (least...most).min { stretch($0) < stretch($1) - 0.001 } ?? most
     }
 
     /// Taille de grille la plus proche de dimensions données, pendant un redimensionnement.
     func size(for size: CGSize) -> TileSize {
         TileSize(w: min(columns, Int(((size.width + Self.gap) / (column + Self.gap)).rounded())),
-                 h: Int(((size.height + Self.gap) / (Self.rowHeight + Self.gap)).rounded()))
+                 h: Int(((size.height + Self.gap) / (rowHeight + Self.gap)).rounded()))
     }
 
     private static func length(_ count: Int, _ unit: CGFloat) -> CGFloat { CGFloat(count) * (unit + gap) - gap }

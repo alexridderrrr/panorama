@@ -15,14 +15,43 @@ struct Palette {
         value > critical ? Self.critical : value > warning ? Self.warning : accent
     }
 
+    /// Les mêmes couleurs, assez claires pour un fond noir.
+    var vivid: Palette { Palette(accent: accent.onBlack, second: second.onBlack, third: third.onBlack) }
+
+    /// Texte posé sur la couleur d'accent : noir quand elle est très claire, blanc sinon.
+    var onAccent: Color {
+        let accent = accent
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            var light = false
+            appearance.performAsCurrentDrawingAppearance {
+                if let color = NSColor(accent).usingColorSpace(.sRGB) {
+                    light = 0.299 * color.redComponent + 0.587 * color.greenComponent + 0.114 * color.blueComponent > 0.72
+                }
+            }
+            return light ? .black : .white
+        })
+    }
+
     /// Complète une couleur choisie librement avec les deux teintes les plus éloignées d'elle.
+    /// Un gris donne une palette monochrome. Les jauges restent lisibles même avec une couleur très sombre.
     static func custom(_ hex: UInt32) -> Palette {
+        let base = NSColor(hex: hex)
+        if base.saturationComponent < 0.12 {
+            func gray(_ light: CGFloat, _ dark: CGFloat) -> Color {
+                Color(nsColor: NSColor(name: nil) { NSColor(white: $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light, alpha: 1) })
+            }
+            return Palette(accent: gray(0.2, 0.92), second: gray(0.45, 0.64), third: gray(0.66, 0.42))
+        }
         let candidates: [Hue] = [.blue, .orange, .aqua, .violet, .magenta]
         let second = candidates.max { $0.distance(to: hex) < $1.distance(to: hex) } ?? .orange
         let third = candidates.filter { $0 != second }.max {
             min($0.distance(to: hex), $0.distance(to: second.dark)) < min($1.distance(to: hex), $1.distance(to: second.dark))
         } ?? .aqua
-        return Palette(accent: Color(hex: hex), second: second.color, third: third.color)
+        let accent = Color(nsColor: NSColor(name: nil) { appearance in
+            guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, base.brightnessComponent < 0.62 else { return base }
+            return NSColor(hue: base.hueComponent, saturation: base.saturationComponent, brightness: 0.62, alpha: 1)
+        })
+        return Palette(accent: accent, second: second.color, third: third.color)
     }
 }
 
@@ -105,6 +134,7 @@ struct Style: Codable, Equatable {
     var dim = 0.25
     var mode = Mode.auto
     var clearGlass = false
+    var isDetailed = false              // faux : un chiffre et une courbe par widget, pas plus
 
     init() {}
 
@@ -121,6 +151,7 @@ struct Style: Codable, Equatable {
         dim = read(.dim, 0.25)
         mode = read(.mode, .auto)
         clearGlass = read(.clearGlass, false)
+        isDetailed = read(.isDetailed, false)
     }
 }
 
@@ -141,6 +172,12 @@ final class ThemeStore: ObservableObject {
     }
 
     var palette: Palette { style.customAccent.map(Palette.custom) ?? style.theme.palette }
+    /// Les nappes du fond gardent la couleur choisie telle quelle, même sombre.
+    var glow: Palette {
+        guard let hex = style.customAccent else { return palette }
+        let isGray = NSColor(hex: hex).saturationComponent < 0.12
+        return Palette(accent: Color(hex: hex), second: palette.second, third: isGray ? Color(hex: hex) : palette.third)
+    }
 
     func chooseImage() {
         guard let picked = ImageFile.background.choose() else { return }
@@ -226,16 +263,18 @@ struct Backdrop: View {
         ZStack {
             DesktopBackdrop()
             // Garde le texte lisible en mode sombre, même devant un fond d'écran clair.
-            if scheme == .dark { Color(hex: 0x0A0D14).opacity(0.62) }
-            RadialGradient(colors: [theme.palette.accent.opacity(0.36), .clear], center: .topLeading,
+            if scheme == .dark { Color(hex: 0x07090F).opacity(0.66) }
+            RadialGradient(colors: [theme.glow.accent.opacity(0.5), .clear], center: .topLeading,
+                           startRadius: 0, endRadius: 1000)
+            RadialGradient(colors: [theme.glow.third.opacity(0.32), .clear], center: .bottomTrailing,
                            startRadius: 0, endRadius: 900)
-            RadialGradient(colors: [theme.palette.third.opacity(0.24), .clear], center: .bottomTrailing,
-                           startRadius: 0, endRadius: 800)
+            RadialGradient(colors: [theme.glow.accent.opacity(0.2), .clear], center: UnitPoint(x: 0.75, y: 0),
+                           startRadius: 0, endRadius: 700)
         }
     }
 
     private var gradient: some View {
-        let palette = theme.palette
+        let palette = theme.glow
         let base: Color = scheme == .dark ? Color(hex: 0x0A0D14) : .white
         let strength = scheme == .dark ? 0.52 : 0.42
         func tone(_ color: Color, _ extra: Double = 0) -> Color { color.mix(with: base, by: min(1, strength + extra)) }
@@ -270,12 +309,15 @@ struct TileSize: Codable, Equatable, Hashable {
 
 private struct PaletteKey: EnvironmentKey { static let defaultValue = Theme.ocean.palette }
 private struct TileSizeKey: EnvironmentKey { static let defaultValue = TileSize(w: 2, h: 1) }
+private struct CalmKey: EnvironmentKey { static let defaultValue = true }
 private struct TileTintKey: EnvironmentKey { static let defaultValue: Color? = nil }
 
 extension EnvironmentValues {
     var palette: Palette { get { self[PaletteKey.self] } set { self[PaletteKey.self] = newValue } }
     /// Taille de la tuile, en carrés de la grille.
     var tileSize: TileSize { get { self[TileSizeKey.self] } set { self[TileSizeKey.self] = newValue } }
+    /// Contenu épuré : l'essentiel de chaque widget seulement.
+    var isCalm: Bool { get { self[CalmKey.self] } set { self[CalmKey.self] = newValue } }
     /// Teinte du verre quand une tuile a sa propre couleur.
     var tileTint: Color? { get { self[TileTintKey.self] } set { self[TileTintKey.self] = newValue } }
 }
@@ -296,4 +338,22 @@ extension NSColor {
 
 extension Color {
     init(hex: UInt32) { self.init(nsColor: NSColor(hex: hex)) }
+
+    var onBlack: Color {
+        Color(nsColor: NSColor(name: nil) { _ in
+            var color = NSColor.white
+            NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance { color = NSColor(self).usingColorSpace(.sRGB) ?? .white }
+            guard color.brightnessComponent < 0.72 else { return color }
+            return NSColor(hue: color.hueComponent, saturation: color.saturationComponent, brightness: 0.72, alpha: 1)
+        })
+    }
+}
+
+/// Pour ce qui s'affiche sur du noir : l'îlot, la veille et l'écran verrouillé.
+private struct Vivid: ViewModifier {
+    @Environment(\.palette) private var palette
+    func body(content: Content) -> some View { content.environment(\.palette, palette.vivid) }
+}
+extension View {
+    func vivid() -> some View { modifier(Vivid()) }
 }

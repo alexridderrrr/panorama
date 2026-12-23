@@ -6,15 +6,19 @@ import SwiftUI
 struct Tile<Accessory: View, Content: View>: View {
     let kind: WidgetKind
     let keepsAccessory: Bool
+    let picture: AnyView?
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
     @Environment(\.tileSize) private var size
+    @Environment(\.isCalm) private var isCalm
 
     /// `keepsAccessory` garde un bouton utile visible même dans une tuile étroite.
-    init(_ kind: WidgetKind, keepsAccessory: Bool = false,
+    /// `picture` remplace le verre par une image qui remplit la tuile.
+    init(_ kind: WidgetKind, keepsAccessory: Bool = false, picture: AnyView? = nil,
          @ViewBuilder accessory: () -> Accessory = { EmptyView() }, @ViewBuilder content: () -> Content) {
         self.kind = kind
         self.keepsAccessory = keepsAccessory
+        self.picture = picture
         self.accessory = accessory()
         self.content = content()
     }
@@ -23,20 +27,35 @@ struct Tile<Accessory: View, Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Label(kind.title, systemImage: kind.symbol)
-                    .font(size.isNarrow ? .subheadline.weight(.semibold) : .headline)
+                    .font(isCalm ? .callout.weight(.medium) : size.isNarrow ? .subheadline.weight(.semibold) : .headline)
+                    .foregroundStyle(isCalm ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.primary))
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if !size.isNarrow || keepsAccessory { accessory }
+                if keepsAccessory || !size.isNarrow && !isCalm { accessory }
             }
             .frame(height: 20)
             content
         }
-        .padding(16)
+        .padding(isCalm ? 18 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .tileGlass()
+        .modifier(TileSurface(picture: picture))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(kind.title)
+    }
+}
+
+private struct TileSurface: ViewModifier {
+    let picture: AnyView?
+    func body(content: Content) -> some View {
+        if let picture {
+            content
+                .foregroundStyle(.white)
+                .background { picture.accessibilityHidden(true) }
+                .clipShape(.rect(cornerRadius: 26))
+                .overlay { GlassRim().opacity(0.7) }
+                .environment(\.colorScheme, .dark)     // texte clair sur l'image, même en mode clair
+        } else { content.tileGlass() }
     }
 }
 
@@ -58,11 +77,12 @@ struct BigValue: View {
     let value: String
     var caption: String?
     var size: CGFloat = 34
+    @Environment(\.isCalm) private var isCalm
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(value)
-                .font(.system(size: size, weight: .semibold))
+                .font(.system(size: isCalm ? size * 1.3 : size, weight: isCalm ? .medium : .semibold))
                 .monospacedDigit()
             if let caption {
                 Text(caption).font(.callout).foregroundStyle(Color.quiet)
@@ -72,6 +92,13 @@ struct BigValue: View {
         .minimumScaleFactor(0.7)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// Ce que l'on ne montre qu'avec le contenu détaillé.
+struct Details<Content: View>: View {
+    @Environment(\.isCalm) private var isCalm
+    @ViewBuilder var content: Content
+    var body: some View { if !isCalm { content } }
 }
 
 struct InfoRow: View {
@@ -208,7 +235,8 @@ struct HistoryChart: View {
     @State private var hovered: Int?
 
     @Environment(\.tileSize) private var size
-    private var axisWidth: CGFloat { size.isNarrow ? 0 : 52 }
+    @Environment(\.isCalm) private var isCalm
+    private var axisWidth: CGFloat { size.isNarrow || isCalm ? 0 : 52 }
     private var first: Int { tick - Monitor.historyLength + 1 }
 
     var body: some View {
@@ -216,7 +244,7 @@ struct HistoryChart: View {
             GeometryReader { space in
                 let plot = CGSize(width: max(1, space.size.width - axisWidth), height: space.size.height)
                 Canvas { context, _ in draw(in: context, plot) }
-                ForEach(size.isNarrow ? [] : [1.0, 0.5], id: \.self) { level in
+                ForEach(axisWidth == 0 ? [] : [1.0, 0.5], id: \.self) { level in
                     Text(format(top * level))
                         .font(.caption2).monospacedDigit().foregroundStyle(Color.quiet)
                         .lineLimit(1).minimumScaleFactor(0.8)
@@ -238,7 +266,7 @@ struct HistoryChart: View {
                         .allowsHitTesting(false)
                 }
             }
-            if showsTime {
+            if showsTime && !isCalm {
                 HStack {
                     Text("il y a 2 min")
                     Spacer()
@@ -259,7 +287,7 @@ struct HistoryChart: View {
 
     private func draw(in context: GraphicsContext, _ plot: CGSize) {
         let inset: CGFloat = 1
-        for level in [0, 0.5, 1] {
+        for level in isCalm ? [] : [0, 0.5, 1] {
             let y = inset + (plot.height - 2 * inset) * level
             let grid = Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: plot.width, y: y)) }
             context.stroke(grid, with: .color(.primary.opacity(0.12)), lineWidth: 1)
@@ -271,15 +299,18 @@ struct HistoryChart: View {
             }
             guard let start = points.first, let end = points.last, points.count > 1 else { continue }
             let path = Path { $0.addLines(points) }
-            if series.count == 1 {
+            if series.count == 1 || isCalm {
                 var area = path
                 area.addLine(to: CGPoint(x: end.x, y: plot.height))
                 area.addLine(to: CGPoint(x: start.x, y: plot.height))
                 area.closeSubpath()
-                context.fill(area, with: .color(line.color.opacity(0.16)))
+                context.fill(area, with: isCalm
+                    ? .linearGradient(Gradient(colors: [line.color.opacity(0.42), line.color.opacity(0)]),
+                                      startPoint: .zero, endPoint: CGPoint(x: 0, y: plot.height))
+                    : .color(line.color.opacity(0.16)))
             }
             context.stroke(path, with: .color(line.color),
-                           style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                           style: StrokeStyle(lineWidth: isCalm ? 2.5 : 2, lineCap: .round, lineJoin: .round))
         }
         if let hovered, hovered >= first {
             let position = x(hovered, plot)

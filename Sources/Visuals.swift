@@ -92,7 +92,12 @@ struct CoreMap: View {
 
 struct MusicTile: View {
     @EnvironmentObject private var music: MusicService
+    @EnvironmentObject private var spotify: SpotifyAccount
     @Environment(\.tileSize) private var size
+    @Environment(\.isCalm) private var isCalm
+
+    /// La suite ne prend de la place que lorsqu'on la connaît.
+    private var hasUpcoming: Bool { if case .songs(let songs) = music.upcoming { !songs.isEmpty } else { false } }
 
     var body: some View {
         if size.isSmall, music.artwork != nil, music.track != nil {
@@ -113,6 +118,25 @@ struct MusicTile: View {
                 .onAppear { music.activate() }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Musique")
+        } else if isCalm, music.track != nil, size.isTall, !size.isNarrow {
+            Tile(.music, keepsAccessory: true, picture: AnyView(ArtworkGlow()), accessory: { SongSearchButton() }) {
+                HStack(spacing: 34) {
+                    VStack(spacing: 14) {
+                        GeometryReader { space in
+                            let side = min(space.size.width, space.size.height)
+                            ArtworkView().frame(width: side, height: side).clipShape(.rect(cornerRadius: 24))
+                                .shadow(color: .black.opacity(0.4), radius: 22, y: 12)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        TrackTitles(centered: true, size: 21)
+                        TrackScrubber()
+                        MusicButtons()
+                    }
+                    if size.w >= 4 && hasUpcoming { UpNext().frame(width: 330) }
+                }
+                .environment(\.palette, Palette(accent: .white, second: .white, third: .white))
+            }
+            .onAppear { music.activate() }
         } else {
             Tile(.music, keepsAccessory: true, accessory: {
                 HStack(spacing: 2) {
@@ -331,7 +355,7 @@ private struct SpotifySetup: View {
     }
 }
 
-private struct ArtworkView: View {
+struct ArtworkView: View {
     @EnvironmentObject private var music: MusicService
     @Environment(\.palette) private var palette
 
@@ -341,7 +365,7 @@ private struct ArtworkView: View {
                 Image(nsImage: artwork).resizable().scaledToFill()
             } else {
                 LinearGradient(colors: [palette.accent, palette.third], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .overlay { Image(systemName: "music.note").font(.system(size: 34)).foregroundStyle(.white) }
+                    .overlay { Image(systemName: "music.note").font(.system(size: 34)).foregroundStyle(palette.onAccent) }
             }
         }
         .clipped()
@@ -349,21 +373,41 @@ private struct ArtworkView: View {
     }
 }
 
-private struct TrackTitles: View {
+/// La pochette, floutée et assombrie, comme lumière de fond.
+struct ArtworkGlow: View {
     @EnvironmentObject private var music: MusicService
-    var centered = false
+    @Environment(\.palette) private var palette
 
     var body: some View {
-        VStack(alignment: centered ? .center : .leading, spacing: 1) {
-            Text(music.track?.title ?? "").font(.headline).lineLimit(1)
-            Text(music.track?.artist ?? "").font(.callout).foregroundStyle(Color.quiet).lineLimit(1)
+        let tones = music.tones.isEmpty ? [palette.accent, palette.third] : music.tones
+        ZStack {
+            LinearGradient(colors: [tones[0], tones[tones.count - 1]].map { $0.mix(with: .black, by: 0.5) },
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let artwork = music.artwork {
+                Color.clear.overlay { Image(nsImage: artwork).resizable().scaledToFill().blur(radius: 46, opaque: true).saturation(1.25) }
+                    .overlay { LinearGradient(colors: [.black.opacity(0.3), .black.opacity(0.62)], startPoint: .top, endPoint: .bottom) }
+            }
+        }
+        .clipped()
+    }
+}
+
+struct TrackTitles: View {
+    @EnvironmentObject private var music: MusicService
+    var centered = false
+    var size: CGFloat = 13
+
+    var body: some View {
+        VStack(alignment: centered ? .center : .leading, spacing: size > 15 ? 3 : 1) {
+            Text(music.track?.title ?? "").font(.system(size: size, weight: .semibold)).lineLimit(1)
+            Text(music.track?.artist ?? "").font(.system(size: max(12, size * 0.76))).foregroundStyle(Color.quiet).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
 /// Barre de lecture : cliquez ou faites glisser pour aller à un moment du morceau.
-private struct TrackScrubber: View {
+struct TrackScrubber: View {
     @EnvironmentObject private var music: MusicService
     @Environment(\.palette) private var palette
     var showsTimes = true
@@ -428,7 +472,7 @@ private struct TrackScrubber: View {
     }
 }
 
-private struct MusicButtons: View {
+struct MusicButtons: View {
     @EnvironmentObject private var music: MusicService
     var compact = false
 
@@ -515,8 +559,28 @@ struct CitySearch: View {
     }
 }
 
+/// Le ciel du moment, en couleurs : clair, couvert, pluie, neige ou nuit.
+struct Sky: View {
+    let now: Forecast.Current
+
+    var body: some View {
+        let isDay = now.is_day == 1
+        let (top, bottom): (UInt32, UInt32) = switch now.weather_code {
+        case 0, 1, 2: isDay ? (0x1F6FC9, 0x6FAFE0) : (0x0B1236, 0x3A3E7C)
+        case 45...67, 80...99: isDay ? (0x33475E, 0x64809A) : (0x0E1626, 0x33475E)
+        case 71...77: isDay ? (0x5B7590, 0x93A9BD) : (0x1A2438, 0x4C5F78)
+        default: isDay ? (0x4A6380, 0x7E98B0) : (0x141C2E, 0x3E5068)
+        }
+        LinearGradient(colors: [Color(hex: top), Color(hex: bottom)], startPoint: .top, endPoint: .bottom)
+            .overlay {
+                RadialGradient(colors: [.white.opacity(isDay ? 0.3 : 0.14), .clear], center: UnitPoint(x: 0.82, y: 0.12), startRadius: 0, endRadius: 320)
+            }
+    }
+}
+
 struct WeatherView: View {
     @EnvironmentObject private var weather: WeatherService
+    @Environment(\.isCalm) private var isCalm
     @Environment(\.tileSize) private var size
 
     var body: some View {
@@ -525,7 +589,18 @@ struct WeatherView: View {
                 CityPrompt()
             } else if let forecast = weather.forecast {
                 let now = WeatherCode.describe(forecast.current.weather_code, day: forecast.current.is_day == 1)
-                VStack(alignment: .leading, spacing: size.isNarrow ? 6 : 12) {
+                if isCalm && size.isTall && !size.isNarrow {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Spacer(minLength: 0)
+                        icon(now.symbol, 58)
+                        Text(degrees(forecast.current.temperature_2m)).font(.system(size: 104, weight: .semibold, design: .default).width(.compressed))
+                            .accessibilityLabel(degrees(forecast.current.temperature_2m))
+                        Text(now.text).font(.system(size: 21, weight: .medium))
+                        Spacer(minLength: 18)
+                        hours(forecast)
+                    }
+                    .frame(maxHeight: .infinity)
+                } else { VStack(alignment: .leading, spacing: size.isNarrow ? 6 : 12) {
                     HStack(spacing: 12) {
                         icon(now.symbol, 34)
                         Text(degrees(forecast.current.temperature_2m)).font(.system(size: 40, weight: .semibold))
@@ -549,7 +624,7 @@ struct WeatherView: View {
                         if !size.isNarrow { Divider() }
                         days(forecast)
                     }
-                }
+                } }
             } else {
                 Text(weather.failed ? "Météo indisponible. Nouvel essai dans une minute." : "Chargement…")
                     .font(.callout).foregroundStyle(Color.quiet)
@@ -559,7 +634,7 @@ struct WeatherView: View {
     }
 
     // L'unité suit les réglages du Mac : °C ou °F, km/h ou mph.
-    private func degrees(_ value: Double) -> String {
+    static func degrees(_ value: Double) -> String {
         let unit = UnitTemperature(forLocale: .autoupdatingCurrent, usage: .weather)
         return "\(Int(Measurement(value: value, unit: UnitTemperature.celsius).converted(to: unit).value.rounded()))°"
     }
@@ -567,6 +642,8 @@ struct WeatherView: View {
         let unit = Locale.autoupdatingCurrent.measurementSystem == .metric ? UnitSpeed.kilometersPerHour : .milesPerHour
         return "\(Int(Measurement(value: value, unit: UnitSpeed.kilometersPerHour).converted(to: unit).value.rounded())) \(unit.symbol)"
     }
+
+    private func degrees(_ value: Double) -> String { Self.degrees(value) }
 
     private func icon(_ symbol: String, _ size: CGFloat) -> some View {
         Image(systemName: symbol).symbolRenderingMode(.multicolor).font(.system(size: size))
@@ -623,8 +700,9 @@ struct CityPrompt: View {
 
 struct WeatherTile: View {
     @EnvironmentObject private var weather: WeatherService
+    @Environment(\.isCalm) private var isCalm
     var body: some View {
-        Tile(.weather, keepsAccessory: true, accessory: {
+        Tile(.weather, keepsAccessory: true, picture: isCalm ? weather.forecast.map { AnyView(Sky(now: $0.current)) } : nil, accessory: {
             HStack(spacing: 2) {
                 CityName()
                 if weather.city != nil { CityButton() }

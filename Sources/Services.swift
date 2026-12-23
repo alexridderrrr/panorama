@@ -55,7 +55,9 @@ final class MusicService: ObservableObject {
         didSet { if track?.title != oldValue?.title || track?.player != oldValue?.player { refreshUpcoming() } }
     }
     @Published private(set) var upcoming = Upcoming.loading
-    @Published private(set) var artwork: NSImage?
+    @Published private(set) var artwork: NSImage? { didSet { tones = artwork.map(Self.tones) ?? [] } }
+    /// Les couleurs dominantes de la pochette, de la plus présente à la moins présente.
+    @Published private(set) var tones: [Color] = []
     /// Vrai quand macOS refuse à Panorama de piloter le lecteur.
     @Published private(set) var isBlocked = false
     private var artworkURL = ""
@@ -250,10 +252,46 @@ final class MusicService: ObservableObject {
     private func loadArtwork(_ address: String) async {
         guard address != artworkURL else { return }
         artworkURL = address
-        artwork = nil
+        // L'ancienne pochette reste affichée jusqu'à l'arrivée de la nouvelle : pas d'éclair entre deux titres.
         guard let url = URL(string: address), url.scheme == "https",
-              let (data, _) = try? await URLSession.shared.data(from: url), address == artworkURL else { return }
-        artwork = NSImage(data: data)
+              let (data, _) = try? await URLSession.shared.data(from: url) else {
+            if address == artworkURL { artwork = nil }
+            return
+        }
+        if address == artworkURL { artwork = NSImage(data: data) }
+    }
+
+    static func tones(_ image: NSImage) -> [Color] {
+        let side = 24
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return [] }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        // Douze familles de teintes ; les pixels vifs comptent plus que les gris.
+        var groups = Array(repeating: (weight: 0.0, hue: 0.0, saturation: 0.0, light: 0.0), count: 12)
+        var gray = 0.0
+        for x in 0..<side {
+            for y in 0..<side {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                let (h, s, b) = (color.hueComponent, color.saturationComponent, color.brightnessComponent)
+                gray += b / Double(side * side)
+                let weight = s * s * b
+                guard weight > 0.04 else { continue }
+                let index = min(11, Int(h * 12))
+                groups[index].weight += weight
+                groups[index].hue += h * weight
+                groups[index].saturation += s * weight
+                groups[index].light += b * weight
+            }
+        }
+        let found = groups.filter { $0.weight > 2 }.sorted { $0.weight > $1.weight }.prefix(3).map {
+            Color(hue: $0.hue / $0.weight, saturation: min(0.85, $0.saturation / $0.weight), brightness: max(0.68, $0.light / $0.weight))
+        }
+        // Pochette en noir et blanc : on reste dans les gris.
+        return found.isEmpty ? [Color(white: max(0.7, gray)), Color(white: 0.45), Color(white: 0.3)] : Array(found)
     }
 }
 

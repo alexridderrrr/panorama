@@ -308,10 +308,20 @@ struct ClockFace: View {
 
 struct ClockTile: View {
     @Environment(\.tileSize) private var size
+    @Environment(\.isCalm) private var isCalm
 
     var body: some View {
         Tile(.clock) {
-            if size.isSmall {
+            if isCalm && !size.isNarrow {
+                TimelineView(.everyMinute) { context in
+                    VStack(spacing: size.isTall ? 22 : 8) {
+                        GlassTime(date: context.date).frame(maxHeight: size.isTall ? 270 : .infinity)
+                        Text(context.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            .font(.system(size: size.isTall ? 21 : 15, weight: .medium))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else if size.isSmall {
                 AnalogClock().frame(maxWidth: .infinity)
             } else if size.isTall {
                 AnalogClock().frame(maxWidth: .infinity)
@@ -471,7 +481,7 @@ struct MonthGrid: View {
         let isToday = date.map { calendar.isDate($0, inSameDayAs: now) } ?? false
         Text(date.map { "\(calendar.component(.day, from: $0))" } ?? "")
             .fontWeight(isToday ? .bold : .regular)
-            .foregroundStyle(isToday ? .white : .primary)
+            .foregroundStyle(isToday ? palette.onAccent : .primary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { if isToday { Circle().fill(palette.accent).frame(width: disc, height: disc) } }
     }
@@ -520,11 +530,10 @@ struct TimerControls: View {
                     .disabled(timer.phase == .ready)
                     .accessibilityLabel("Réinitialiser")
                 Button { timer.toggle() } label: {
-                    Image(systemName: timer.phase == .running ? "pause.fill" : "play.fill").frame(width: 18, height: 18)
+                    Image(systemName: timer.phase == .running ? "pause.fill" : "play.fill").foregroundStyle(palette.onAccent)
+                        .frame(width: 30, height: 30).background(palette.accent, in: .circle).contentShape(.circle)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.circle)
-                .tint(palette.accent)
+                .buttonStyle(.plain)
                 .accessibilityLabel(timer.phase == .running ? "Mettre en pause" : "Démarrer")
             }
             .controlSize(.large)

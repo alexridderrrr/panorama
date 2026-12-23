@@ -19,6 +19,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 ICON=$!
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx26.0 \
   Sources/*.swift -o "$APP/Contents/MacOS/Panorama"
+# Ce petit lecteur est chargé par un outil de macOS : voir Sources/Media.swift.
+swiftc -O -swift-version 5 -parse-as-library -emit-library -target arm64-apple-macosx26.0 \
+  Tools/NowPlaying.swift -o "$APP/Contents/Resources/NowPlaying.dylib"
 wait $ICON
 
 cp Resources/Glyph.svg "$APP/Contents/Resources/"
@@ -38,8 +41,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Panorama</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.5</string>
-  <key>CFBundleVersion</key><string>7</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
@@ -49,5 +52,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
+codesign --force --sign - "$APP/Contents/Resources/NowPlaying.dylib"
 codesign --force --sign - "$APP"
 echo "OK : $PWD/$APP"

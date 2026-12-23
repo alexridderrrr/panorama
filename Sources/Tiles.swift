@@ -7,6 +7,7 @@ import SwiftUI
 
 struct ProcessorTile: View {
     @EnvironmentObject private var monitor: Monitor
+    @Environment(\.isCalm) private var isCalm
     @Environment(\.palette) private var palette
     @Environment(\.tileSize) private var size
 
@@ -20,17 +21,17 @@ struct ProcessorTile: View {
                     VStack(alignment: .leading, spacing: 6) {
                         BigValue(value: Format.percent(cpu.total), size: 44)
                         Spacer(minLength: 0)
-                        details
+                        Details { details }
                     }
                     .frame(width: 158)
                     chart(showsTime: true)
-                    if size.w >= 4 { bars }
+                    if size.w >= 4 && !isCalm { bars }
                 }
             } else {
                 BigValue(value: Format.percent(cpu.total), caption: size.isNarrow ? nil : L("système \(Format.percent(cpu.system))"),
                          size: size.isTall ? 44 : 36)
                 chart(showsTime: size.isTall && !size.isNarrow)
-                if size.isTall {
+                if size.isTall && !isCalm {
                     HStack(alignment: .bottom, spacing: 24) {
                         if !size.isNarrow { VStack(spacing: 6) { details } }
                         bars
@@ -95,14 +96,14 @@ struct MemoryTile: View {
             SegmentedMeter(parts: [(Double(memory.app) / total, palette.accent),
                                    (Double(memory.wired) / total, palette.second),
                                    (Double(memory.compressed) / total, palette.third)])
-            VStack(spacing: 5) {
+            Details { VStack(spacing: 5) {
                 InfoRow(label: "Apps", value: Format.memory(memory.app), color: palette.accent)
                 InfoRow(label: L("Résidente"), value: Format.memory(memory.wired), color: palette.second)
                 InfoRow(label: L("Compressée"), value: Format.memory(memory.compressed), color: palette.third)
                 if !size.isNarrow || size.isTall {
                     InfoRow(label: size.isNarrow ? L("Échange") : L("Échange sur disque"), value: Format.memory(memory.swap))
                 }
-            }
+            } }
             if size.isTall {
                 Divider()
                 AppList(apps: Array(monitor.now.apps.sorted { $0.memory > $1.memory }.prefix(5)), byCPU: false)
@@ -136,6 +137,7 @@ struct GraphicsTile: View {
 // MARK: - Stockage
 
 struct StorageTile: View {
+    @Environment(\.isCalm) private var isCalm
     @EnvironmentObject private var monitor: Monitor
     @Environment(\.palette) private var palette
     @Environment(\.tileSize) private var size
@@ -154,13 +156,13 @@ struct StorageTile: View {
                     BigValue(value: Format.disk(disk.free), caption: size.isNarrow ? L("libres") : L("disponibles"))
                     Meter(value: disk.fraction, color: palette.severity(disk.fraction))
                 }
-                if size.isNarrow {
+                if isCalm { EmptyView() } else if size.isNarrow {
                     Text("\(Format.disk(disk.used)) utilisés sur \(Format.disk(disk.total))")
                         .font(.callout).foregroundStyle(Color.quiet)
                 } else {
                     InfoRow(label: disk.name, value: L("\(Format.disk(disk.used)) sur \(Format.disk(disk.total))"))
                 }
-                if !size.isSmall {
+                if !size.isSmall && !isCalm {
                     ForEach(others.prefix(size.isTall ? 4 : 2)) { volume in
                         InfoRow(label: volume.name, value: L("\(Format.disk(volume.free)) libres"))
                     }
@@ -218,7 +220,7 @@ struct BatteryTile: View {
                 if size.isSmall {
                     Text(state(battery)).font(.callout).foregroundStyle(Color.quiet).lineLimit(2)
                 } else {
-                    VStack(spacing: 5) {
+                    Details { VStack(spacing: 5) {
                         if let health = monitor.batteryHealth {
                             InfoRow(label: size.isNarrow ? L("Santé") : L("Capacité maximale"), value: Format.percent(Double(health) / 100))
                         }
@@ -227,7 +229,7 @@ struct BatteryTile: View {
                             InfoRow(label: size.isNarrow ? L("Consommation") : L("Consommation du Mac"),
                                     value: "\(watts.formatted(.number.precision(.fractionLength(1)))) W")
                         }
-                    }
+                    } }
                 }
             } else {
                 BigValue(value: L("Secteur"), size: 30)
@@ -248,6 +250,7 @@ struct BatteryTile: View {
 // MARK: - Débits (réseau et disque)
 
 struct NetworkTile: View {
+    @Environment(\.isCalm) private var isCalm
     @EnvironmentObject private var monitor: Monitor
     @Environment(\.palette) private var palette
     @Environment(\.tileSize) private var size
@@ -260,7 +263,7 @@ struct NetworkTile: View {
         }) {
             VStack(spacing: 5) {
                 NetworkRates()
-                if !size.isSmall { InfoRow(label: size.isNarrow ? L("Adresse") : L("Adresse locale"), value: network.address ?? "—") }
+                if !size.isSmall && !isCalm { InfoRow(label: size.isNarrow ? L("Adresse") : L("Adresse locale"), value: network.address ?? "—") }
             }
             HistoryChart(series: [Series(name: L("Réception"), color: palette.accent, points: monitor.down),
                                   Series(name: L("Envoi"), color: palette.second, points: monitor.up)],
@@ -313,14 +316,15 @@ struct DiskRates: View {
 // MARK: - Apps
 
 struct AppsTile: View {
+    @Environment(\.isCalm) private var isCalm
     @EnvironmentObject private var monitor: Monitor
     @AppStorage("appsByCPU") private var byCPU = false
     @Environment(\.tileSize) private var size
 
     var body: some View {
-        let rows = [5, 12, 19][min(size.h, 3) - 1], columns = size.w >= 3 ? 2 : 1
+        let rows = (isCalm ? [4, 8, 12] : [5, 12, 19])[min(size.h, 3) - 1], columns = size.w >= 3 ? 2 : 1
         let apps = monitor.now.apps.sorted { byCPU ? $0.cpu > $1.cpu : $0.memory > $1.memory }
-        Tile(.apps, accessory: {
+        Tile(.apps, keepsAccessory: !size.isNarrow, accessory: {
             Picker("Trier les apps par", selection: $byCPU) {
                 Text("Mémoire").tag(false)
                 Text("Processeur").tag(true)

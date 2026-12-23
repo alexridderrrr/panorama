@@ -10,21 +10,28 @@ final class MenuBarText: ObservableObject {
 
     func update(_ monitor: Monitor) {
         let choice = MenuText(rawValue: UserDefaults.standard.string(forKey: "menuText") ?? "") ?? .none
-        let value = switch choice {
+        let value = choice.value(monitor)
+        if value != text { text = value }
+    }
+}
+
+extension MenuText {
+    @MainActor
+    func value(_ monitor: Monitor) -> String {
+        switch self {
         case .none: ""
         case .processor: Format.percent(monitor.now.cpu.total)
         case .memory: Format.percent(monitor.now.memory.fraction)
         case .network: Format.rate(monitor.now.network.down)
         case .storage: monitor.systemVolume.map { Format.disk($0.free) } ?? ""
         }
-        if value != text { text = value }
     }
 }
 
 struct MenuBarLabel: View {
     @ObservedObject var model: MenuBarText
 
-    private static let glyph: NSImage = {
+    static let glyph: NSImage = {
         let image = Bundle.main.url(forResource: "Glyph", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
             ?? NSImage(systemSymbolName: "gauge.with.dots.needle.50percent", accessibilityDescription: nil) ?? NSImage()
         image.size = NSSize(width: 18, height: 18)
@@ -75,6 +82,7 @@ struct MenuBarPanel: View {
     }
 
     private func show() {
+        AppDelegate.showInDock()
         openWindow(id: "main")
         NSApp.activate()
     }
