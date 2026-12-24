@@ -4,7 +4,9 @@
 
 <p align="center">A Liquid Glass dashboard for your Mac that you build yourself.</p>
 
-<p align="center"><img src="Resources/Screenshots/Dashboard.png" width="900" alt="The Panorama window with music, processor, clock, weather, rings, calendar and moon widgets"></p>
+<p align="center"><a href="Resources/Panorama.mp4"><img src="Resources/Panorama.gif" width="800" alt="Panorama in motion: widgets arrive in the window, move to new layouts and change color"></a></p>
+
+<p align="center"><a href="Resources/Panorama.mp4"><b>Watch the full video with sound</b></a> (45 seconds)</p>
 
 Panorama is a native macOS app written in SwiftUI, with no dependencies. It follows your Mac's language: English or French.
 
@@ -36,9 +38,11 @@ It shows the cover of the song, or the thumbnail of the video you are watching i
 
 <p align="center"><img src="Resources/Screenshots/Customize.png" width="900" alt="Customize mode with ready-made layouts and the list of widgets"></p>
 
-The song and the video in these pictures are made up.
+The song and the video in these pictures are made up. The film above is an animated re-creation of the app, with an original soundtrack.
 
 ## Features
+
+<p align="center"><img src="Resources/Screenshots/Dashboard.png" width="900" alt="The Panorama window with music, processor, clock, weather, rings, calendar and moon widgets"></p>
 
 - **30 widgets** to pick, move, resize and color one by one, with ready-made layouts: Essentials, Gaming, Music and Work.
 - **An island around the notch**: your music, videos, timer and charger, shown on the desktop and hidden when a window covers the screen. On a Mac without a notch, it floats in the menu bar.
