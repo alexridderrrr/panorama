@@ -4,9 +4,9 @@
 
 <p align="center">A Liquid Glass dashboard for your Mac that you build yourself.</p>
 
-<p align="center"><a href="Resources/Panorama.mp4"><img src="Resources/Panorama.gif" width="800" alt="Panorama in motion: widgets arrive in the window, move to new layouts and change color"></a></p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/alexridderrrr/panorama@main/Resources/Panorama.mp4"><img src="Resources/Panorama.gif" width="800" alt="Panorama in motion: widgets arrive in the window, move to new layouts and change color"></a></p>
 
-<p align="center"><a href="Resources/Panorama.mp4"><b>Watch the full video with sound</b></a> (45 seconds)</p>
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/alexridderrrr/panorama@main/Resources/Panorama.mp4"><b>Watch the full video with sound</b></a> (45 seconds)</p>
 
 Panorama is a native macOS app written in SwiftUI, with no dependencies. It follows your Mac's language: English or French.
 
